@@ -8,6 +8,9 @@ export const app = /Instagram/.test(ua) ? '인스타' : /Barcelona/.test(ua) ? '
 export const real = ios ? '사파리' : droid ? '크롬' : '브라우저';
 /** 게임이 자기 주소로 바로 열렸으면 그 주소. 다른 페이지 안에 끼워져 있으면 빈 값 */
 export const url = (() => { try { return self.top === self && !self.claude ? location.origin + location.pathname : ''; } catch { return ''; } })();
+/** 로그인 서버(Firebase) 설정. 화면에 공개되는 값이고 비밀 키가 아니다. 비어 있으면 로그인 없이 돌아간다. 내 컴퓨터에서 ?emu를 붙이면 시험용 서버를 쓴다 */
+const CFG = null;
+export const fire = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) ? new URLSearchParams(location.search).has('emu') ? { apiKey: 'demo', projectId: 'demo-hantaseok', authDomain: 'demo-hantaseok.firebaseapp.com', emu: 1 } : null : CFG;
 /** 초대 링크에 적힌 방 번호. 주소 끝의 ?r=12345 */
 export const invite = () => { if (!url) return ''; const c = new URLSearchParams(location.search).get('r') || ''; return /^[1-9]\d{4}$/.test(c) ? c : ''; }, inviteUrl = c => url + '?r=' + c;
 /** 한 번 들어간 초대는 주소에서 지운다. 새로고침해도 지나간 방을 다시 찾지 않게 */

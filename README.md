@@ -8,6 +8,7 @@
 
 ## 쓴 것
 
+- 로그인과 저장: [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache License 2.0). 서버 규칙은 `firebase/firestore.rules`
 - 렌더링: [three.js](https://threejs.org) (MIT)
 - 동작: [카네기멜런대 모션캡처](http://mocap.cs.cmu.edu)
 - 인체·얼굴·의상: MakeHuman (CC0). 선수 초상, 배경, 아이콘은 Blender로 렌더링

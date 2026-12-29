@@ -5,7 +5,7 @@ import * as NET from './net.js';
 import * as ST from './site.js';
 import { U, H, C, g, text, tw, pane, nine, rect, ribbon, crest, glass, cardArt, backdrop, hit, button, tabs, note, go, say, ease, back, clamp, snd, arrow } from './ui.js';
 import { SCR, X, open, head, thumb, game } from './screens.js';
-const W = () => U.W, S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } }), VER = 2;
+const W = () => U.W, S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } }), VER = 3;
 let link = null, tail = null, talk = null, foe = null, mine = 0, his = null, t0 = 0, num = '', vs = 0, old = 0, came = 0;
 const up = id => Math.round(D.ovr(id) - D.ovrOf(D.base(id).st)), box = (l, n, a, b) => Array.from({ length: n }, (_, i) => Math.round(NET.num(l?.[i], a, b, 50)));
 /** 내 팀 소개. 수비와 발은 스킬까지 더한 진짜 값이라야 두 화면의 타구 결과가 같다 */

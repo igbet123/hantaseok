@@ -1,8 +1,9 @@
 // 홈런더비 화면: 경기 중 숫자와 연출, 플레이 모드 고르기, 더비 대기실, 결과
 import * as D from './data.js';
 import * as DB from './derby.js';
-import { U, H, C, g, text, tw, pane, nine, rect, slant, bar, arrow, glyph, glass, lico, ribbon, ric, goods, cardArt, cardH, backdrop, hit, button, scroll, burst, confetti, go, ease, back, clamp, snd } from './ui.js';
-import { SCR, X, open, head, stamp, thumb, dot, hms, resume, susT, game } from './screens.js';
+import * as AC from './acct.js';
+import { U, H, C, g, text, tw, pane, nine, rect, slant, bar, arrow, glyph, glass, lico, ribbon, ric, goods, cardArt, cardH, backdrop, hit, button, tabs, scroll, burst, confetti, note, go, ease, back, clamp, snd, flyRes } from './ui.js';
+import { SCR, X, open, head, stamp, thumb, dot, hms, rsay, resume, susT, game } from './screens.js';
 const W = () => U.W, S = new Proxy({}, { get: (_, k) => D.S[k] }), num = v => Math.round(v).toLocaleString();
 const HEAT = n => n >= 10 ? '#ff5ad0' : n >= 7 ? '#ff4b3a' : n >= 4 ? '#ff8a2a' : C.gold;
 
@@ -59,15 +60,15 @@ SCR.play = {
     const w = W(), M = game(), q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(8,12,19,.80)'); q.addColorStop(1, 'rgba(8,12,19,.62)'); rect(0, 0, w, H, q); head('플레이');
     const m = Math.max(24, (w - 1420) / 2), g_ = 16, y = 106, h = 590, bw = Math.min(410, (w - m * 2) * .31), rx = m + bw * 2 + g_ * 2, rw = w - m - rx, sw = (rw - g_) / 2, sh = (h - g_) / 2, o = D.nextOpp(), sus = S.sus[0], d = S.der, run = f => () => go(() => { X.cur = null; M.start(f); }), n = [...Object.keys(D.LHIT).map(i => 'h_' + i), ...D.LPITCH.flatMap(i => ['p_' + i, 's_' + i])], dn = n.filter(i => S.les[i]).length;
     mode('mL', 'league', '리그전', m, y, bw, h, () => sus ? resume(0) : open('vs', { o }), { big: 1, def: 1, c: ['rgba(214,44,52,.86)', 'rgba(110,14,24,.86)'], sub: `${D.TIER[S.lg.tier].n} · ${D.gameN()}`, sub2: sus ? susT(sus) : `상대 ${o.n}`, go: sus ? '이어 하기' : '경기 시작' });
-    mode('mD', 'derby', '홈런더비', m + bw + g_, y, bw, h, () => open('derby'), { big: 1, c: ['rgba(44,92,190,.86)', 'rgba(20,30,82,.90)'], sub: d.b ? `최고 ${num(d.b)}점` : '2분 동안 홈런만', sub2: d.s ? `오늘 ${num(d.s)}점` : '오늘 기록 없음', go: '입장' });
+    mode('mD', 'derby', '홈런더비', m + bw + g_, y, bw, h, () => open('derby'), { big: 1, c: ['rgba(44,92,190,.86)', 'rgba(20,30,82,.90)'], sub: d.b ? `최고 ${num(d.b)}점` : '2분 동안 홈런만', sub2: DB.R.res.length ? '순위 보상 도착' : d.s ? DB.R.k ? `오늘 ${DB.R.k}위` : `오늘 ${num(d.s)}점` : '오늘 기록 없음', c2: DB.R.res.length ? C.gold : undefined, dot: DB.R.res.length > 0, go: '입장' });
     mode('mF', 'duel', '친구 대결', rx, y, sw, sh, () => open('duel', { b: 'play' }), { c: SOFT, sub: S.sus[1] ? `이어 하기 ${susT(S.sus[1])}` : '실시간 · 팀 코드', dot: !!S.sus[1] }); mode('mB', 'bat', '타격 연습', rx + sw + g_, y, sw, sh, run('bat'), { c: SOFT, sub: '마음껏 치기' }); mode('mP', 'pit', '투구 연습', rx, y + sh + g_, sw, sh, run('pit'), { c: SOFT, sub: '마음껏 던지기' }); mode('mT', 'learn', '배우기', rx + sw + g_, y + sh + g_, sw, sh, () => open('prac', { b: 'play' }), { c: SOFT, sub: `${dn} / ${n.length}` });
   }
 };
 
-// ---- 더비 대기실: 타자 고르기, 오늘의 투수, 내 기록과 점수 보상
-const left = () => { const e = new Date(); e.setHours(24, 0, 0, 0); return e - Date.now(); };
+// ---- 더비 대기실: 타자 고르기, 오늘의 투수, 순위와 보상(로그인이 없는 곳에서는 내 기록과 점수 보상)
+const left = DB.left, day = d => `${+d.slice(4, 6)}월 ${+d.slice(6)}일`;
 SCR.derby = {
-  id: '', in() { DB.daily(); game().music('menu'); const l = this.list(); this.id = l.includes(S.der.id) ? S.der.id : l[0]; }, list: () => Object.keys(D.S.own).filter(i => D.base(i).k == 'b').sort((a, b) => D.stats(b)[1] - D.stats(a)[1] || D.stats(b)[0] - D.stats(a)[0]),
+  tab: 0, id: '', in() { DB.daily(); if (DB.ranked()) DB.pull(); game().music('menu'); const l = this.list(); this.id = l.includes(S.der.id) ? S.der.id : l[0]; }, list: () => Object.keys(D.S.own).filter(i => D.base(i).k == 'b').sort((a, b) => D.stats(b)[1] - D.stats(a)[1] || D.stats(b)[0] - D.stats(a)[0]),
   draw() {
     backdrop('bg_stage', .42); head('홈런더비', 'play'); const w = W(), y = 100, h = 606, l = this.list(), id = this.id, st = D.stats(id), b = D.base(id), rw = Math.min(470, w * .33), lw = w - rw - 52, cw = Math.min(268, lw * .33), rx = w - rw - 18; pane(18, y, lw, h);
     // 왼쪽: 고른 타자와 내 타자들
@@ -75,8 +76,24 @@ SCR.derby = {
     { const p = DB.pitcher(), Y = y + h - 98; nine('dark', 38, Y, cw, 80, .7); thumb(p, 38 + 44, Y + 40, 62); text('오늘의 투수', 38 + 86, Y + 25, 20, { c: C.dim }); text(p.n, 38 + 86, Y + 53, 25, { f: 'd', max: cw - 100 }); }
     const gx = 38 + cw + 22, gw = lw - cw - 62, n = Math.max(3, Math.floor(gw / 116)), z = gw / n, zh = z + 30; text('타자 고르기', gx, y + 36, 28, { f: 'd' }); text('파워 순', gx + gw, y + 38, 21, { a: 'right', c: C.dim }); scroll('dzb', gx, y + 60, gw + 4, h - 178, Math.ceil(l.length / n) * zh + 6, () => l.forEach((i, j) => { const x = gx + (j % n + .5) * z, Y = y + 64 + Math.floor(j / n) * zh + z / 2 - 4, on = i == id, a = hit('db' + i, x - z / 2 + 3, Y - z / 2 + 3, z - 6, zh - 6, { label: D.base(i).n, on: () => { this.id = i; }, snd: 'pick' }), s = z - 16; g.save(); g.translate(0, a.p * 2 - a.h * 2); if (on) { g.fillStyle = C.gold; g.beginPath(); g.roundRect(x - s / 2 - 5, Y - s / 2 - 5, s + 10, s + 36, 8); g.fill(); } thumb(D.base(i), x, Y, s); text(D.base(i).sn, x - s / 2 + 2, Y + s / 2 + 17, 20, { f: 'b', c: on ? '#2a1a08' : C.chalk, max: s - 36 }); text(D.stats(i)[1], x + s / 2 - 1, Y + s / 2 + 17, 22, { f: 'n', a: 'right', c: on ? '#7a1c10' : '#ff9a62' }); g.restore(); }));
     button('dgo', '시작', gx, y + h - 98, gw, 80, () => { const e = this.id; go(() => { X.cur = null; game().start('derby', { bid: e }); }); }, { kind: 'go', z: 42, def: 1 });
-    // 오른쪽: 내 기록과 점수 보상
-    pane(rx, y, rw, h, 'paper'); this.mine(rx + 20, y + 14, rw - 40);
+    // 오른쪽
+    pane(rx, y, rw, h, 'paper'); if (!DB.ranked()) return this.mine(rx + 20, y + 14, rw - 40);
+    tabs('dt', ['오늘 순위', '보상', '내 기록'], this.tab, rx + 20, y + 18, rw - 40, 50, i => { this.tab = i; }, { p: 1, k: 'go' }); [this.rank, this.gifts, this.mine2][this.tab].call(this, rx + 20, y + 80, rw - 40, h - 98);
+  },
+  /** 오늘 순위: 로그인한 진짜 사람들의 하루 최고 기록 */
+  rank(x, y, w, h) {
+    DB.pull(); const R = DB.R, l = R.l, rh = 47, lh = h - 122, row = (r, Y, k) => { if (r.me) { g.fillStyle = 'rgba(200,32,44,.14)'; g.beginPath(); g.roundRect(x, Y + 2, w - 6, rh - 4, 6); g.fill(); } const top = r.k < 4; if (top) { g.beginPath(); g.arc(x + 25, Y + rh / 2, 17, 0, 7); g.fillStyle = ['#e0a526', '#9aa6b4', '#b0713c'][r.k - 1]; g.fill(); } text(r.k, x + 25, Y + rh / 2 + 1, 23, { f: 'n', a: 'center', c: top ? '#fff' : C.pdim }); const b = D.POOL.find(p => p.id == r.id && p.k == 'b'); if (b) thumb(b, x + 68, Y + rh / 2, 36); const s = num(+r.sc || 0), sw = tw(s, 27, 'n'); text(D.okNk(r.n) ? r.n : '이름 없음', x + 96, Y + rh / 2 + 1, 24, { f: r.me ? 'd' : 'b', c: r.me ? C.pred : C.ptx, max: w - 124 - sw }); text(s, x + w - 14, Y + rh / 2 + 1, 27, { f: 'n', a: 'right', c: r.me ? C.pred : C.ptx }); if (k) rect(x, Y, w - 6, 1.2, 'rgba(120,90,55,.28)'); };
+    if (!l.length) text(R.err ? '순위를 못 받아 왔다' : R.at ? '오늘 첫 기록의 주인공이 되자' : '불러오는 중', x + w / 2, y + 130, 25, { a: 'center', c: C.pdim, max: w - 20 }); scroll('dzr', x, y, w, lh, l.length * rh, () => l.forEach((r, i) => row(r, y + i * rh, i)));
+    const Y = y + h - 108; rect(x, Y - 6, w, 2.5, C.pred); if (!AC.A.uid) button('din', '로그인하고 순위 오르기', x, Y + 6, w, 54, () => game().login('in'), { kind: 'go', z: 26 }); else if (!S.nk) button('dnk', '별명 정하고 순위 오르기', x, Y + 6, w, 54, () => game().login('nick'), { kind: 'go', z: 26 }); else { text(S.der.s ? `오늘 최고 ${num(S.der.s)}` : '오늘 기록 없음', x + 6, Y + 32, 25, { f: 'd', c: C.ptx }); if (R.k) text(`${R.k}위`, x + w - 8, Y + 32, 34, { f: 'd', a: 'right', c: C.pred }); }
+    glyph('stopwatch', x + 16, Y + 86, 24, C.pdim); text(`정산까지 ${hms(left())}`, x + 36, Y + 87, 23, { f: 'b', c: C.pdim }); if (R.n) text(`${num(R.n)}명 참가`, x + w - 8, Y + 87, 23, { a: 'right', c: C.pdim });
+  },
+  gifts(x, y, w) {
+    const rw = 38; text('순위 보상', x + 4, y + 14, 25, { f: 'd', c: C.pred }); text('밤 12시 정산', x + w - 6, y + 15, 20, { a: 'right', c: C.pdim }); DB.PRIZE.forEach(([, r], i) => { const Y = y + 34 + i * rw; if (i) rect(x, Y, w, 1.2, 'rgba(120,90,55,.25)'); text(DB.PN[i], x + 6, Y + 20, 23, { f: 'd', c: C.ptx }); goods(r, x + w * .30, Y + 20, 22, C.ptx); });
+    const y2 = y + 34 + 5 * rw + 12; rect(x, y2, w, 2.5, C.pred); text('점수 보상', x + 4, y2 + 26, 25, { f: 'd', c: C.pred }); text('하루 한 번씩', x + w - 6, y2 + 27, 20, { a: 'right', c: C.pdim }); DB.STEP.forEach(([p, r], i) => { const Y = y2 + 46 + i * rw, got = S.der.got >> i & 1; if (i) rect(x, Y, w, 1.2, 'rgba(120,90,55,.25)'); g.save(); if (got) g.globalAlpha *= .42; text(num(p) + '점', x + 6, Y + 20, 24, { f: 'n', c: C.ptx }); goods(r, x + w * .42, Y + 20, 23, C.ptx); g.restore(); if (got) glyph('check-mark', x + w - 20, Y + 19, 22, C.pred); });
+  },
+  mine2(x, y, w) {
+    const q = S.der, b = q.bi && D.base(q.bi); text('통산 최고', x + 4, y + 22, 25, { f: 'd', c: C.pred }); if (!q.b) return text('아직 기록 없음', x + w / 2, y + 110, 32, { f: 'd', a: 'center', c: C.pdim }); text(num(q.b), x + w / 2, y + 88, 82, { f: 'i', a: 'center', c: C.pred }); if (b) { thumb(b, x + 34, y + 172, 60); text('그때 그 타자', x + 78, y + 158, 20, { c: C.pdim }); text(b.n, x + 78, y + 186, 27, { f: 'd', c: C.ptx, max: w - 84 }); }
+    [['오늘 최고', q.s, '점'], ['한 판 최다 홈런', q.hr, '개'], ['최장 비거리', q.bf, 'm'], ['최고 콤보', q.mx, ''], ['해 본 판', q.n, '판']].forEach(([n, v, s], i) => { const Y = y + 222 + i * 52; rect(x, Y, w, 1.2, 'rgba(120,90,55,.28)'); text(n, x + 6, Y + 27, 24, { c: C.ptx }); text(v ? num(v) + s : '-', x + w - 8, Y + 27, 28, { f: 'n', a: 'right', c: C.ptx }); });
   },
   mine(x, y, w) {
     const q = S.der, r = x + w - 6, line = Y => rect(x, Y, w, 2.5, C.pred); text('내 최고 기록', x + 4, y + 22, 25, { f: 'd', c: C.pred }); if (q.b) text(num(q.b), x + w / 2, y + 82, 78, { f: 'i', a: 'center', c: C.pred }); else text('아직 기록 없음', x + w / 2, y + 82, 32, { f: 'd', a: 'center', c: C.pdim });
@@ -87,9 +104,19 @@ SCR.derby = {
   }
 };
 
+// ---- 지난 날 순위 정산: 받을 때까지 하나씩
+SCR.dpay = {
+  esc() { this.get(); }, get() { const q = DB.R.res[0], r = DB.take(); if (r) { confetti(q.k < 11 ? 110 : 50); snd.f('lv'); flyRes(r, U.W / 2, 436); note(rsay(r)); } if (!DB.R.res.length) open(X.arg?.from == 'derby' ? 'derby' : 'home', null, true); else X.t = 0; },
+  draw() {
+    const q = DB.R.res[0], w = W(); backdrop('bg_trophy', .62); if (!q) return open('home', null, true); const e = Math.max(.01, back(clamp(X.t / .3, 0, 1))), pw = 580, ph = 440, x = w / 2 - pw / 2, y = 136, hi = q.k < 4, big = `${num(q.k)}위`; g.save(); g.translate(w / 2, y + ph / 2); g.scale(e, e); g.translate(-w / 2, -y - ph / 2); pane(x, y, pw, ph); ribbon(x + 24, y + 22, pw - 48, 60, hi ? '#a5700a' : undefined); text(`${day(q.d)} 홈런더비`, w / 2, y + 54, 36, { f: 'd', a: 'center', sh: 1 });
+    { const bw = tw(big, 96, 'd') + 128, bx = w / 2 - bw / 2; glyph('laurels-trophy', bx + 52, y + 164, 104, hi ? C.gold : '#aab6c6'); text(big, bx + 128, y + 160, 96, { f: 'd', c: hi ? C.gold : '#fff', sh: 1 }); } text(`${num(q.n)}명 중 · ${num(q.s)}점`, w / 2, y + 234, 26, { a: 'center', c: C.dim }); this.gw = goods(DB.prize(q.k), w / 2 - (this.gw || 300) / 2, y + 294, 36); g.restore();
+    button('dpg', '받기', w / 2 - 170, y + ph - 96, 340, 74, () => this.get(), { kind: 'gold', def: 1, z: 36 });
+  }
+};
+
 // ---- 결과: 총점이 굴러 올라가고, 넘은 구간의 보상이 차례로 켜진다
 SCR.dend = {
-  in() { this.st = 0; this.tk = 0; this.gi = 0; game().music(null); snd.f('win'); }, draw() {
+  in() { DB.send(); this.st = 0; this.tk = 0; this.gi = 0; game().music(null); snd.f('win'); }, draw() {
     const a = X.arg, z = a.z, w = W(), T = X.t, u = clamp(T / 1.35, 0, 1), v = z.sc * (1 - (1 - u) ** 3), dn = u >= 1; { const q = g.createLinearGradient(0, 0, 0, H); q.addColorStop(0, 'rgba(8,12,19,.72)'); q.addColorStop(1, 'rgba(8,12,19,.93)'); rect(0, 0, w, H, q); } if (!dn && T - this.tk > .055) { this.tk = T; snd.f('count', .3, .8 + u * .7); } if (dn && !this.st) { this.st = 1; snd.f(a.nb ? 'reveal' : 'stamp'); burst(w / 2, 160, a.nb ? 120 : 50, [C.gold, '#fff', C.red], { v: 720, r: 9 }); if (a.nb) { confetti(150); game().voice('v_win', .5); } }
     ribbon(w / 2 - 170, 26, 340, 56); text('홈런더비 결과', w / 2, 56, 34, { f: 'd', a: 'center', sh: 1 }); { const s = dn ? 1 + .22 * Math.exp(-(T - 1.35) * 7) : 1; g.save(); g.translate(w / 2, 162); g.scale(s, s); text(num(v), 0, 0, 142, { f: 'i', a: 'center', c: a.nb && dn ? C.gold : '#fff', o: '#0d1420', ow: 16 }); g.restore(); } if (dn && a.nb) stamp('신기록', w / 2 + Math.min(w / 2 - 110, tw(num(z.sc), 142, 'i') / 2 + 110), 128, 34, C.hot); else if (dn) text(`통산 최고 ${num(S.der.b)}`, w / 2, 242, 25, { a: 'center', c: '#c5cfdc' }); if (dn && a.nb && a.was) text(`이전 최고 ${num(a.was)}`, w / 2, 242, 25, { a: 'center', c: '#c5cfdc' });
     const pw = Math.min(1120, w - 40), x = w / 2 - pw / 2, Q = [['홈런', z.hr, '개'], ['최장 비거리', z.far, 'm'], ['최고 콤보', z.mx, ''], ['정확한 타이밍', z.pure, '번'], ['궤적 맞춤', z.fit, '번']], cw = (pw - 4 * 12) / 5; Q.forEach(([n, q, s], i) => { const e = back((T - .5 - i * .09) / .26); if (e <= 0) return; const X_ = x + i * (cw + 12); g.save(); g.translate(X_ + cw / 2, 326); g.scale(e, e); glass(-cw / 2, -52, cw, 104, { a: .8, r: 8 }); text(n, 0, -26, 22, { a: 'center', c: '#c5cfdc', max: cw - 16 }); const nw = tw(q, 50, 'i'), sw = s ? tw(s, 25, 'd') + 5 : 0; text(q, -(nw + sw) / 2, 18, 50, { f: 'i' }); if (s) text(s, -(nw + sw) / 2 + nw + 5, 24, 25, { f: 'd', c: '#c5cfdc' }); g.restore(); });
@@ -97,7 +124,7 @@ SCR.dend = {
     const by = 452, L = DB.STEP, bx = x + 40, bw = pw - 80, at = i => bx + bw * (i + 1) / L.length, pos = q => { let p = 0; for (let i = 0; i < L.length; i++) { const lo = i ? L[i - 1][0] : 0; if (q >= L[i][0]) p = i + 1; else { p = i + (q - lo) / (L[i][0] - lo); break; } } return bx + bw * p / L.length; }; g.fillStyle = 'rgba(255,255,255,.14)'; g.beginPath(); g.roundRect(bx, by - 6, bw, 12, 6); g.fill(); g.fillStyle = C.gold; g.beginPath(); g.roundRect(bx, by - 6, Math.max(12, pos(v) - bx), 12, 6); g.fill();
     L.forEach(([p, r], i) => { const X_ = at(i), on = v >= p, nw = a.got.includes(i), old = S.der.got >> i & 1 && !nw, k = Object.keys(r); g.beginPath(); g.arc(X_, by, 14, 0, 7); g.fillStyle = on ? C.gold : '#2a3547'; g.fill(); g.lineWidth = 3; g.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.35)'; g.stroke(); text(num(p), X_, by - 32, 21, { f: 'n', a: 'center', c: on ? C.gold : '#9fb0c4' }); g.save(); if (!on || old) g.globalAlpha *= .5; const s = on && nw ? 1 + .06 * Math.sin(U.t * 6 + i) : 1; g.translate(X_, by + 48); g.scale(s, s); k.forEach((c, j) => { const q = (j - (k.length - 1) / 2) * 66; ric(c, q - 12, 0, 38); text(r[c], q + 8, 1, 23, { f: 'n', c: '#fff' }); }); g.restore(); if (old) text('받음', X_, by + 84, 19, { a: 'center', c: '#9fb0c4' }); if (on && nw && this.gi <= a.got.indexOf(i)) { this.gi = a.got.indexOf(i) + 1; snd.f('coin'); burst(X_, by, 22, [C.gold, '#fff'], { v: 360, r: 6, l: .6 }); } });
     // 오늘 기록과 다음 보상까지 남은 점수
-    { const e = ease((T - 1.5) / .3), n = DB.goal(); if (e > 0) { g.save(); g.globalAlpha *= e; glass(x, 554, pw, 58, { a: .7, r: 8 }); glyph('laurels-trophy', x + 38, 583, 34, C.gold); const s = `오늘 최고 ${num(S.der.s)}`; text(s, x + 68, 584, 29, { f: 'd' }); if (a.day) text('갱신', x + 84 + tw(s, 29, 'd'), 585, 22, { f: 'b', c: '#7fe0a0' }); text(n ? `다음 보상 ${num(n[0])}점` : '오늘 보상 완료', x + pw - 22, 585, 22, { a: 'right', c: '#c5cfdc' }); g.restore(); } }
+    { const e = ease((T - 1.5) / .3), n = DB.goal(); if (e > 0) { g.save(); g.globalAlpha *= e; glass(x, 554, pw, 58, { a: .7, r: 8 }); glyph('laurels-trophy', x + 38, 583, 34, C.gold); const k = DB.ranked() && AC.A.uid && S.der.up == S.der.s ? DB.R.k : 0, s = k ? `오늘 ${num(k)}위` : `오늘 최고 ${num(S.der.s)}`; text(s, x + 68, 584, 29, { f: 'd' }); if (k || a.day) text(k ? `최고 ${num(S.der.s)}` : '갱신', x + 84 + tw(s, 29, 'd'), 585, 22, { f: 'b', c: a.day ? '#7fe0a0' : '#c5cfdc' }); text(n ? `다음 보상 ${num(n[0])}점` : '오늘 보상 완료', x + pw - 22, 585, 22, { a: 'right', c: '#c5cfdc' }); g.restore(); } }
     const b2 = Math.min(330, pw / 2 - 10); button('dx', '나가기', w / 2 - b2 - 8, 628, b2, 74, () => open('derby'), { kind: 'cream', z: 32 }); button('dr', '한 판 더', w / 2 + 8, 628, b2, 74, () => go(() => { X.cur = null; game().start('derby', { bid: z.id }); }), { kind: 'go', z: 36, def: 1 });
   }
 };

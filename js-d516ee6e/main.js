@@ -4,7 +4,7 @@ import { buildWorld, RUBBER, MOUND, fenceAt } from './world.js';
 import { dirtAt } from './ground.js';
 import { loadKit, Actor, Batter, SW, setPitcher, Umpire, pitchPose, makeBall, setClub } from './actors.js';
 import * as Y from './play.js';
-import * as D from './data.js'; import * as CL from './cloud.js'; import * as ST from './site.js';
+import * as D from './data.js'; import * as CL from './cloud.js'; import * as ST from './site.js'; import * as AC from './acct.js'; import * as LG from './login.js';
 import * as I from './input.js';
 import * as P from './phys.js';
 import * as Snd from './sound.js';
@@ -569,23 +569,26 @@ const suspend = () => { const fr = G.foe.fr; UI.go(() => { leave(); SC.open(fr ?
 const quit = () => { if (net()) { net().link.send({ k: 'bye' }); D.save(); UI.go(() => { leave(); SC.open('duel', null, true); }); setPh('over'); return; } const mt = match(), g = G, ar = mt ? (pitOut(), arms()) : []; if (mt) { wipe(); D.save(); } UI.go(() => { if (mt && g.foe.fr) { leave(); SC.open('duel', null, true); } else if (mt) { const rep = D.report(false, { so: 0, h: 0, hr: 0, ra: 1, arms: ar }, 1); leave(); SC.open(rep.ev ? 'league' : 'home', null, true); } else { leave(); if (g?.mode == 'derby') SC.open('derby', null, true); else SC.open('prac', { from: g?.les }, true); } }); setPh('over'); };
 const io = document.getElementById('io'), ta = document.getElementById('code'), M = {
   N, get G() { return G; }, get ph() { return ph; }, get pt() { return pt; }, get paused() { return paused || !!net()?.menu; }, bot: () => bot(), get sure() { return sure; }, tau, set sure(v) { sure = v; }, A, relT, isP, known, curB, aiB, get pitcher() { return pitcher; }, get batter() { return batter; }, lefty: () => batter.mir, start, pause, resume, quit, suspend, resumeG, gas, long, aiP, canSteal, canPick, relieve, skipIntro, pen: penL, penOpen, audio: () => Snd.init(), music: n => Snd.music(n), voice: (n, d) => Snd.voice(n, d), opts: () => { Snd.setOn(D.S.snd, D.S.mus); scale = 1; size(); },
-  scene(n) { if (n == 'home' || n == 'play') { idleField(); show(); cut(); } }, copy: async () => { const c = D.exportCode(); try { await navigator.clipboard.writeText(c); UI.note('저장 코드를 복사했어.'); } catch { ask('저장 코드', c, () => { }); ta.select(); } }, paste: () => ask('저장 코드', '', v => { if (!v || v == D.exportCode()) return; try { D.importCode(v); M.opts(); UI.note('불러왔어.'); SC.open('home'); } catch { UI.note('코드가 올바르지 않아.'); } }), ask: (...a) => ask(...a), enter: () => LV.enter(), copyText: async (c, l, ok) => { try { await navigator.clipboard.writeText(c); UI.note(ok); } catch { ask(l, c, () => { }); ta.select(); } }
+  scene(n) { if (n == 'home' || n == 'play') { idleField(); show(); cut(); } }, copy: async () => { const c = D.exportCode(); try { await navigator.clipboard.writeText(c); UI.note('저장 코드를 복사했어.'); } catch { ask('저장 코드', c, () => { }); ta.select(); } }, paste: () => ask('저장 코드', '', v => { if (!v || v == D.exportCode()) return; try { D.importCode(v); M.opts(); UI.note('불러왔어.'); SC.open('home'); } catch { UI.note('코드가 올바르지 않아.'); } }), ask: (...a) => ask(...a), login: v => LG.open(v), enter: () => LV.enter(), copyText: async (c, l, ok) => { try { await navigator.clipboard.writeText(c); UI.note(ok); } catch { ask(l, c, () => { }); ta.select(); } }
 };
 /** 글자를 받는 작은 창 */
 let askOk = null; function ask(label, v, ok, rows = 5) { io.querySelector('label').textContent = label; ta.rows = rows; ta.value = v; askOk = ok; io.hidden = false; ta.focus(); }
 ta.addEventListener('keydown', e => { if (e.key == 'Enter' && ta.rows == 1) { e.preventDefault(); document.getElementById('ioOk').click(); } if (e.key == 'Escape') io.hidden = true; });
 document.getElementById('ioOk').onclick = () => { const v = ta.value.trim(), f = askOk; io.hidden = true; askOk = null; f?.(v); }; document.getElementById('ioNo').onclick = () => { io.hidden = true; };
 U.first = () => Snd.init(); UI.snd.f = Snd.ui; SC.bind(M); D.doneCb.f = k => { UI.note(`미션 완료 · ${D.MISSION[k].n}`); Snd.ui('coin'); }; D.zUp.m = n => { UI.note(`패스 미션 완료 · ${n}`, '#fff'); Snd.ui('shimmer'); }; D.zUp.f = l => { UI.note(l >= D.ZP.n ? '뉴 제로패스 완주. 제로 랜덤팩이 기다린다' : `뉴 제로패스 ${l}단계`, '#fff'); Snd.ui('up'); };
-addEventListener('keydown', e => { if (!io.hidden) return; if (e.code == 'Escape') { if (G) M.paused ? resume() : pause(); else SC.esc(); return; } if (I.mode.play) { Snd.init(); return; } if (I.mode.show && e.code != 'Enter') { if (['KeyA', 'Space'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault(); return; } if (e.code.startsWith('Arrow')) { UI.nav(e.code); e.preventDefault(); } else if (['Enter', 'KeyA', 'Space'].includes(e.code) && !e.repeat) { Snd.init(); UI.nav('ok'); e.preventDefault(); } });
+addEventListener('keydown', e => { if (!io.hidden || LG.shown()) return; if (e.code == 'Escape') { if (G) M.paused ? resume() : pause(); else SC.esc(); return; } if (I.mode.play) { Snd.init(); return; } if (I.mode.show && e.code != 'Enter') { if (['KeyA', 'Space'].includes(e.code) || e.code.startsWith('Arrow')) e.preventDefault(); return; } if (e.code.startsWith('Arrow')) { UI.nav(e.code); e.preventDefault(); } else if (['Enter', 'KeyA', 'Space'].includes(e.code) && !e.repeat) { Snd.init(); UI.nav('ok'); e.preventDefault(); } });
 addEventListener('blur', () => { if (!U.coarse && !net()) pause(); }); // 다른 곳을 눌러 키가 끊기면 멈춘다
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!net()) pause(); Snd.setOn(0, 0); } else { LV.wake(); last = I.now(); Snd.setOn(D.S.snd, D.S.mus); } });
 
 // ---------- 계정 저장
-const calm = () => !G && !['zopen', 'open', 'result', 'vs', 'sync', 'dend'].includes(SC.X.cur); CL.ui.free = calm;
+const calm = () => !G && !['zopen', 'open', 'result', 'vs', 'sync', 'dend', 'dpay'].includes(SC.X.cur); CL.ui.free = calm;
 CL.ui.done = k => { M.opts(); if (SC.X.cur == 'load') return; SC.open('home', null, true); if (k == 'take') UI.note('계정 기록 불러옴'); };
+LG.bind({ note: s => UI.note(s), copy: () => M.copyText(ST.url, '게임 주소', `복사했어. ${ST.real} 주소창에 붙여 넣으면 돼.`), done: k => { if (k == 'in') { UI.note('로그인했다.'); if (SC.X.cur == 'guest') SC.guestGo(); } else { UI.note(`${D.S.nk}, 좋은 이름이다.`); DB.send(); } } });
+/** 로그인한 사람: 별명이 없으면 한 번 묻고, 더비 기록을 올리고, 지난 날 순위를 정산한다 */
+let askd = 0; const online = () => { const home = SC.X.cur == 'home' && !SC.X.modal && !LG.shown(); if (!D.S.nk) { if (home && !askd) { askd = 1; LG.open('nick'); } return; } DB.send(); DB.settle(); if (DB.R.res.length && (home || SC.X.cur == 'derby' && !LG.shown())) SC.open('dpay', { from: SC.X.cur }); };
 /** 두 기록이 갈라졌으면 고르는 화면으로. 손님에게는 시작 안내를 한 번, 세 경기를 하면 의견을 한 번 묻는다 */
 const cloudStep = () => {
-  if (SC.X.cur == 'load' || !calm()) return; CL.tick(); if (CL.st.conf) return SC.open('sync'); if (SC.X.cur != 'home' || SC.X.modal || !SC.isGuest()) return;
+  if (SC.X.cur == 'load' || !calm()) return; CL.tick(); if (CL.st.conf) return LG.close(), SC.open('sync'); if (AC.A.uid && CL.st.mode == 'account') online(); if (SC.X.cur != 'home' || SC.X.modal || !SC.isGuest()) return;
   if (!ST.told()) return SC.open('guest'); if (!ST.fbSt() && D.S.win + D.S.loss >= 3) { ST.fbSt(1); UI.note('벌써 세 경기! 메뉴에서 의견을 들려줘.'); }
 };
 CL.boot();

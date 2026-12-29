@@ -1,0 +1,35 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me(uid) { return request.auth != null && request.auth.uid == uid; }
+
+    // 게임 기록: 본인만 읽고 쓴다. p는 바로 앞 저장 번호라서, 옛 기록이 새 기록을 덮어쓰지 못한다
+    match /saves/{uid} {
+      function ok() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['v', 'r', 'p', 'at', 'dev', 'h', 's']) && d.r is string && d.r.size() < 60 && d.s is string && d.s.size() < 300000 && d.h is list && d.h.size() <= 60;
+      }
+      allow get, delete: if me(uid);
+      allow create: if me(uid) && ok();
+      allow update: if me(uid) && ok() && request.resource.data.p == resource.data.r;
+    }
+
+    // 홈런더비 하루 순위: 누구나 보고, 본인 것만, 한국 시간 그날에만, 더 높은 점수로만 쓴다. 자정이 지나면 굳는다
+    match /derby/{day}/s/{uid} {
+      function kst() { return request.time + duration.value(9, 'h'); }
+      function today() { return int(day) == kst().year() * 10000 + kst().month() * 100 + kst().day(); }
+      function ok() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['n', 'sc', 'hr', 'far', 'id', 'at']) && d.keys().hasAll(['n', 'sc', 'hr', 'far', 'id', 'at'])
+          && d.n is string && d.n.size() >= 1 && d.n.size() <= 10 && d.id is string && d.id.size() <= 12 && d.at == request.time
+          && d.hr is int && d.hr >= 1 && d.hr <= 120 && d.far is int && d.far >= 90 && d.far <= 190
+          && d.sc is int && d.sc % 10 == 0 && d.sc >= d.hr * 900 && d.sc <= d.hr * 4200;
+      }
+      allow get: if true;
+      allow list: if request.query.limit <= 1000;
+      allow create: if me(uid) && today() && ok();
+      allow update: if me(uid) && today() && ok() && request.resource.data.sc >= resource.data.sc;
+      allow delete: if me(uid);
+    }
+  }
+}
