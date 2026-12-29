@@ -5,7 +5,7 @@ import * as NET from './net.js';
 import * as ST from './site.js';
 import { U, H, C, g, text, tw, pane, nine, rect, ribbon, crest, glass, cardArt, backdrop, hit, button, tabs, note, go, say, ease, back, clamp, snd, arrow } from './ui.js';
 import { SCR, X, open, head, thumb, game } from './screens.js';
-const W = () => U.W, S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } }), VER = 1;
+const W = () => U.W, S = new Proxy({}, { get: (_, k) => D.S[k], set: (_, k, v) => { D.S[k] = v; return true; } }), VER = 3;
 let link = null, tail = null, talk = null, foe = null, mine = 0, his = null, t0 = 0, num = '', vs = 0, old = 0, came = 0;
 const up = id => Math.round(D.ovr(id) - D.ovrOf(D.base(id).st)), box = (l, n, a, b) => Array.from({ length: n }, (_, i) => Math.round(NET.num(l?.[i], a, b, 50)));
 /** 내 팀 소개. 수비와 발은 스킬까지 더한 진짜 값이라야 두 화면의 타구 결과가 같다 */
@@ -62,7 +62,8 @@ SCR.live = {
     if (st == 'none') { text(own ? '연결되지 않는다' : '여기서는 이어지지 않는다', w / 2, y + 170, 44, { f: 'd', a: 'center', max: pw - 60 }); text(own ? '와이파이나 데이터를 바꿔서 다시' : ST.SITE.home ? '로그인 없이 되는 주소에서 열면 된다' : '클로드에 로그인하고, 직접 초대받은 사람끼리만 된다', w / 2, y + 232, 26, { a: 'center', c: C.dim, max: pw - 60 }); }
     else {
       text(host ? '방 번호' : '들어갈 방', w / 2, y + 62, 30, { f: 'd', a: 'center', c: C.dim }); const z = Math.min(128, (pw - 80) / 5); [...num].forEach((k, i) => { const X_ = w / 2 + (i - 2) * z; nine('slot', X_ - z / 2 + 5, y + 96, z - 10, 150); text(k, X_, y + 174, 108, { f: 'i', a: 'center', c: C.gold }); });
-      if (st == 'full') text('이미 둘이 있는 방', w / 2, y + 306, 36, { f: 'd', a: 'center', c: '#ff9a8a' }); else wait(st == 'dial' ? '연결하는 중' : host ? '상대를 기다리는 중' : el > 9 ? came ? '친구가 게임 화면을 켜면 시작' : '아직 없는 방. 번호 확인' : came ? '들어가는 중' : '방을 찾는 중', w / 2, y + 306, 36, C.chalk); if (host && st == 'wait') text(`${S.inn}이닝 · ${own ? '친구가 링크를 누르면 바로 시작' : '친구가 이 번호를 넣으면 시작'}`, w / 2, y + 350, 24, { a: 'center', c: C.dim, max: pw - 60 });
+      if (st == 'full') text('이미 둘이 있는 방', w / 2, y + 306, 36, { f: 'd', a: 'center', c: '#ff9a8a' }); else wait(st == 'dial' ? '연결하는 중' : host ? '상대를 기다리는 중' : el > 9 ? came ? '친구가 게임 화면을 켜면 시작' : '아직 없는 방. 번호 확인' : came ? '들어가는 중' : '방을 찾는 중', w / 2, y + 306, 36, C.chalk); if (host && st == 'wait') text(`${S.inn}이닝 · ${own ? '친구가 링크를 누르면 바로 시작' : '친구도 클로드 링크로 열고 이 번호를 넣으면 시작'}`, w / 2, y + 350, 24, { a: 'center', c: C.dim, max: pw - 60 });
+      else if (!host && st == 'wait' && el > 9 && !came) text(own ? '클로드에서 만든 방은 여기서 안 열린다' : '친구도 클로드 링크로 열어야 만난다', w / 2, y + 350, 24, { a: 'center', c: C.dim, max: pw - 60 });
     }
     const again = st == 'none' ? own ? ['다시', () => dial(num, host)] : ST.SITE.home ? ['주소 복사', () => game().copyText(ST.SITE.home, '게임 주소', '주소 복사 완료')] : null : !host ? null : own ? ['초대 링크 보내기', invite] : ['번호 복사', () => game().copyText(num, '방 번호', '방 번호 복사 완료')], two = !!again, bw = two ? 300 : 340; if (two) button('cp', again[0], w / 2 - bw - 10, y + 392, bw, 84, again[1], { kind: 'go', z: 34, def: 1 }); button('cx', '취소', two ? w / 2 + 10 : w / 2 - bw / 2, y + 392, bw, 84, () => { hang(); num = ''; came = 0; ST.used(); }, { kind: 'cream', z: 34, def: !two, snd: 'back' });
   },

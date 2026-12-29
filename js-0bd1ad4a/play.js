@@ -101,9 +101,11 @@ function script(h, st, F) {
     // 앞선 주자를 잡을 수 있으면 먼저 잡고, 시간이 남으면 1루까지: 병살 / 야수선택
     const lead = !bunt && !two && b[0] ? (full && [0, 1, 4, 8].includes(k) && away.z < 27 ? 4 : [0, 1, 2, 3, 4].includes(k) ? 2 : 0) : 0;
     if (lead) {
-      const i = lead == 4 ? 2 : 0, rc = lead == 4 ? 8 : sec, c1b = k == 1 ? 0 : 1, ar = Math.max(t0 + dist(away, BASE[lead]) / 31, endOf(by(rc)).t1 + .05), rt = legT(i, 1);
+      // 1루수가 잡아 다른 베이스로 던지면 1루가 빈다. 베이스 가까이서 잡았으면 던지고 스스로 돌아가 밟고, 아니면 투수가 뛰어와 밟는다
+      const own = k == 1 && h.self && t0 + .24 + dist(away, spot(1)) / 6 < .12 + dist(by(0).p0, spot(1)) / 6.6;
+      const i = lead == 4 ? 2 : 0, rc = lead == 4 ? 8 : sec, c1b = k == 1 && !own ? 0 : 1, ar = Math.max(t0 + dist(away, BASE[lead]) / 31, endOf(by(rc)).t1 + .05), rt = legT(i, 1);
       if (rc != k && ar < rt - .08 && !hs(i)) {
-        const a = toss(k, lead, t0, 31, { to: rc, due: rt }), e0 = a + .56, dst = BASE[1], natural = Math.max(e0 + dist(BASE[lead], dst) / 35, endOf(by(c1b)).t1 + .05), dp = natural < ba - .04;
+        const a = toss(k, lead, t0, 31, { to: rc, due: rt }); if (own) go(1, spot(1), f.thr[f.thr.length - 1].t + .24, 6); else if (h.self) go(0, spot(1), .12, 6.6); const e0 = a + .56, dst = BASE[1], natural = Math.max(e0 + dist(BASE[lead], dst) / 35, endOf(by(c1b)).t1 + .05), dp = natural < ba - .04;
         run(i, lead, Math.max(rt, a + .13), { out: a, sl: lead == 2 ? 'feet' : 'feet' }); P.calls.push([a, '아웃']);
         { const g = by(rc), n = endOf(g).b, d_ = V(BASE[1].x - n.x, 0, BASE[1].z - n.z).normalize(); go(rc, n.clone().addScaledVector(d_, lead == 4 ? .5 : .35).addScaledVector(lead == 4 ? V(0, 0, 1) : V(.707, 0, -.707), lead == 4 ? .28 : .9), a + .07, 3.4); } // 베이스를 차고 주자가 들어오는 길에서 비켜나며 던진다
         const e = toss(rc, 1, e0, 35, { to: c1b, min: dp ? 0 : ba + .1, due: ba });

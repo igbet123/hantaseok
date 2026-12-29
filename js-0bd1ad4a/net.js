@@ -69,6 +69,8 @@ export class Talk {
   next() { this.n++; this.ck = 0; for (const k of this.m.keys()) if (+k.split(':')[1] < this.n) this.m.delete(k); }
   /** 이번 공에 상대가 보낸 k */
   has(k) { return this.m.get(k + ':' + this.n); }
+  /** 상대가 벌써 다음 공을 시작했는가. 도착했다는 말(i)은 세지 않는다 */
+  ahead() { for (const k of this.m.keys()) if (k[0] != 'i' && +k.split(':')[1] > this.n) return true; return this.ev.some(e => e.n > this.n); }
   say(k, o) { this.link.send({ k, n: this.n, ...o }); }
 }
 /** 받은 값은 믿지 않는다: 숫자가 아니거나 범위를 벗어나면 고친다 */

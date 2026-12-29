@@ -115,21 +115,23 @@ function idleRunners() { RN.forEach((r, i) => { const on = match() && G.bases[i]
 function introB() { if (!match()) return; const b = isP() ? aiB() : curB(), x = G.box[(isP() ? 'o' : 'm') + b.id]; N.intro = { p: D.base(b.id), t: 0, c: isP() ? G.foe.c : UI.C.red, s: `${(isP() ? G.ai : G.bi) % 9 + 1}번 ${b.pos} · ${D.strOf(b)}${x ? ` · 오늘 ${x.ab}타수 ${x.h}안타` : ''}`, o: D.ovrOf(b.raw) }; }
 function next(first) {
   const back = !first && ph == 'res' && !G.play && A.pcMode == 'throw' && A.fm == pitcher.form && A.pc > rel() && A.pc < pitcher.form.end && pitcher.root.visible; // 던진 동작이 끝까지 이어져 발판으로 돌아온다
-  ball.visible = true; ret.visible = spin.visible = mark.visible = false; trail.forEach(t => t.visible = false); A.btMode = 'idle'; A.pcMode = back ? 'back' : 'idle'; if (!back) A.pc = 0; batter.bunt = 0; Object.assign(G, { pitch: null, sw: null, hit: null, caught: 0, tr: [], cmd: null, rel: null, cell: null, d0: 0, rp: null, play: null, rdy: 0, press: null, bf: null, eyeB: null, settled: 0, skip: 0, stl: null, ft: 0, shk: null, clk: CLOCK[G.bases.some(Boolean) ? 1 : 0], clkN: null, pend: null, nf: null }); N.ringAt = null; N.prep = null; if (net()) turn();
+  ball.visible = true; ret.visible = spin.visible = mark.visible = false; trail.forEach(t => t.visible = false); A.btMode = 'idle'; A.pcMode = back ? 'back' : 'idle'; if (!back) A.pc = 0; batter.bunt = 0; Object.assign(G, { pitch: null, sw: null, hit: null, caught: 0, tr: [], cmd: null, rel: null, cell: null, d0: 0, rp: null, play: null, rdy: 0, press: null, bf: null, eyeB: null, settled: 0, skip: 0, stl: null, ft: 0, shk: null, clk: CLOCK[G.bases.some(Boolean) ? 1 : 0], clkN: null, wr: null, nf: null }); N.ringAt = null; N.prep = null; if (net()) turn();
   runners(); batter.root.visible = match() || G.mode == 'bat' || derby(); batUp(); pitcher.root.visible = true; F.forEach(f => { f.p.set(f.x, 0, f.z); f.still = 0; f.watch = 0; f.h = 0; }); catcher.g.position.set(0, 0, -1.75); catcher.g.rotation.set(0, 0, 0); idleRunners(); W.drawClock(match() ? G.clk : null); view = isP() ? 'pit' : 'bat'; catcher.root.visible = isP(); zone.visible = true; I.clear(); if (derby()) { G.tg = DB.aim(G.dz); G.rate = 1; N.tm = null; } if (first || derby()) cut(); setPh(isP() ? 'sign' : 'wait'); hud(); hint();
 }
 /** 다음 공 차례가 됐다고 알린다. 지금 점수판을 같이 보내 두 화면이 어긋났는지 확인한다 */
 const sheet = () => [G.inn, bot() ? 1 : 0, G.o, G.b, G.s, G.vis ? G.score[1] : G.score[0], G.vis ? G.score[0] : G.score[1], ...G.bases.map(b => b ? b.id : 0)];
 function turn() { const q = net(); q.next(); q.say('i', { d: sheet() }); }
-/** 투수와 타자 둘 다 이번 공을 시작해도 되는가 */
-const ready2 = () => net().has('i') && net().has('y');
 /** 매 프레임: 온 소식을 풀고, 끊김과 어긋남을 살핀다 */
 function netTick() {
   const q = net(); q.pump(); if (ph == 'over') return; if (q.bye) return q.bye == 2 ? netOver(null, '두 화면이 어긋나 경기를 멈췄다') : netOver(true, '상대가 나갔다'); if (q.z) return netOver(false, '연결이 오래 끊겼다');
   const t = q.link.gone(); q.lost = t > 3.5 ? t : 0; if (q.link.st == 'none' || t > 45) return netOver(q.link.up() ? true : null, '연결이 끊겼다');
-  const d = q.has('i')?.d; if (Array.isArray(d) && !q.ck && ['sign', 'wait'].includes(ph)) { q.ck = 1; const me = sheet(); if (JSON.stringify(d) != JSON.stringify(me)) { q.bad++; console.warn('대전 어긋남', JSON.stringify(me), JSON.stringify(d)); if (d[0] !== me[0] || d[1] !== me[1]) return netOver(null, '두 화면이 어긋나 경기를 멈췄다'); if (G.vis) { const l = isP() ? G.foe.men : G.nine; G.o = num(d[2], 0, 2); G.b = num(d[3], 0, 3); G.s = num(d[4], 0, 2); G.score = [num(d[6], 0, 999), num(d[5], 0, 999)]; G.bases = d.slice(7, 10).map(id => l.find(b => b.id === id) || 0); runners(); idleRunners(); hud(); } } }
-  if (ph == 'sign') { if (G.pend && !N.pen && ready2()) { const c = G.pend; G.pend = null; chosen(c); } else if (G.pend) N.hint = '타자 준비를 기다리는 중'; }
-  if (ph == 'wait') { while (q.ev.length && q.ev[0].n < q.n) q.ev.shift(); if (q.ev[0]?.n == q.n && !N.inn) { const m = q.ev.shift(); if (m.k == 'x') violate(m.b ? 1 : 0); else if (m.k == 'k') { if (G.bases[0]) pick1(m); } else foeUp(m); } }
+  const d = q.has('i')?.d; if (Array.isArray(d) && !q.ck && ['sign', 'wait', 'wind', 'fly'].includes(ph)) { q.ck = 1; const me = sheet(); if (JSON.stringify(d) != JSON.stringify(me)) { q.bad++; console.warn('대전 어긋남', JSON.stringify(me), JSON.stringify(d)); if (d[0] !== me[0] || d[1] !== me[1]) return netOver(null, '두 화면이 어긋나 경기를 멈췄다'); if (G.vis) { const l = isP() ? G.foe.men : G.nine; G.o = num(d[2], 0, 2); G.b = num(d[3], 0, 3); G.s = num(d[4], 0, 2); G.score = [num(d[6], 0, 999), num(d[5], 0, 999)]; G.bases = d.slice(7, 10).map(id => l.find(b => b.id === id) || 0); runners(); idleRunners(); hud(); } } }
+  if (ph == 'wait') {
+    while (q.ev.length && q.ev[0].n < q.n) q.ev.shift(); if (N.inn && (q.ev[0]?.n == q.n || q.has('w'))) N.inn.t = Math.max(N.inn.t, 1.9);
+    while (ph == 'wait' && q.ev[0]?.n == q.n) { const m = q.ev.shift(); if (m.k == 'x') violate(0); else if (m.k == 'k') { if (G.bases[0]) pick1(m); } else foeUp(m); }
+    if (ph == 'wait') { N.hint = q.has('i') ? G.focus >= 100 ? 'D 집중 · 공이 오면 방향 + A' : '공이 오면 방향 + A' : '투수가 오는 중'; if (pt > 75) return netOver(true, '상대가 자리를 비웠다'); }
+  }
+  if (ph == 'fly' && G.nf && !q.has('r')) { if (pt > 60) return netOver(true, '상대가 자리를 비웠다'); if (!q.has('a') && pt > 1.4 + q.link.rtt) N.hint = '타자를 기다리는 중'; else if (q.has('a')) N.hint = ''; }
   if (isP() && ['wind', 'fly'].includes(ph) && !G.stl) { const g = q.has('g'); if (g && G.bases[g.i] && g.i < 2 && !G.bases[g.i + 1]) { G.stl = { i: g.i }; takeOff(); toast('뛴다!', `${G.bases[g.i].sn} · 주력 ${G.bases[g.i].spd}`, .9, 'C'); } }
 }
 /** 상대가 투수를 바꿨다 */
@@ -142,7 +144,7 @@ function cut() { const c = camFor(); camP.copy(c[0]); camL.copy(c[1]); camF = c[
 /** 불펜에서 고를 수 있는 투수들. 한 번 내려간 투수는 다시 오를 수 없다. 마무리는 마지막 두 이닝에만 */
 const penL = () => G.pen.map(q => ({ ...q, no: q.used ? '이미 던졌다' : q.role == 'cp' && G.inn < G.len - 1 ? `${G.len - 1}회부터` : '' }));
 const penOpen = v => { if (v && ph != 'sign') return; N.pen = v; I.mode.play = !v; I.clear(); UI.focusReset(); };
-function relieve(id) { if (!match() || !isP() || ph != 'sign') return; const q = penL().find(x => x.id == id); if (!q || q.no) return; net()?.say('m', { id, role: q.role, ad: Math.round(D.ovr(id) - D.ovrOf(D.base(id).st)) }); G.pend = null; growP(); pitOut(); G.pen.find(x => x.id == id).used = 1; G.used = G.role = q.role; penOpen(0); G.pit = mound(id, q.role); pitIn(id, q.g); G.n = G.tired = G.lim = 0; G.prev = []; setPitcher(pitcher, 'home', G.pit, RUBBER, MOUND); I.clear(); toast('투수 교체', `#${G.pit.num} ${G.pit.n} · ${G.pit.desc}`, 1.5, 'B'); G.clk = CLOCK[1]; hud(); }
+function relieve(id) { if (!match() || !isP() || ph != 'sign') return; const q = penL().find(x => x.id == id); if (!q || q.no) return; net()?.say('m', { id, role: q.role, ad: Math.round(D.ovr(id) - D.ovrOf(D.base(id).st)) }); growP(); pitOut(); G.pen.find(x => x.id == id).used = 1; G.used = G.role = q.role; penOpen(0); G.pit = mound(id, q.role); pitIn(id, q.g); G.n = G.tired = G.lim = 0; G.prev = []; setPitcher(pitcher, 'home', G.pit, RUBBER, MOUND); I.clear(); toast('투수 교체', `#${G.pit.num} ${G.pit.n} · ${G.pit.desc}`, 1.5, 'B'); G.clk = CLOCK[1]; hud(); }
 
 // ---------- 입력
 /** 지금 누르고 있는 화살표 [좌우, 위아래]. 커맨드 끝에 남은 방향은 바꾸거나 잠깐 더 쥐고 있어야 코스로 친다 */
@@ -151,8 +153,8 @@ I.listen('dir', d => { if (G && !paused && d != 5 && ['sign', 'wait', 'wind'].in
 I.listen('down', b => {
   if (!G || paused || net()?.menu) return; N.lastB = { b, t: I.now() }; if (ph == 'intro') return b == 'A' && skipIntro();
   if (ph == 'field' && b == 'A' && G.play && G.settled && pt > G.settled + .35) { G.skip = 1; return; }
-  if (b == 'S' && canPick()) return pick1(); if (b == 'S' && canSteal() >= 0) return order(); if (isP()) { if (b != 'A') return; if (ph == 'sign') G.press = I.readPitch(Object.keys(brs()), I.now(), G.pit.fb) || (I.hist.some(h => h.d != 5 && I.now() - h.t < 1.2) ? { id: 'fast', acc: .3, bad: 1 } : null); else if (ph == 'wind' && G.rel == null) release(); return; }
-  if (b == 'D' && G.focus >= 100 && ph == 'wait') { G.useF = 1; G.focus = 0; toast('집중', '느린 공 · 도착점 표시', 1.1, 'S'); Snd.good(); post.zoom = .6; hud(); }
+  if (b == 'S' && canPick()) return pick1(); if (b == 'S' && canSteal() >= 0 && !(ph == 'wind' && I.readBunt())) return order(); if (isP()) { if (b != 'A') return; if (ph == 'sign') G.press = I.readPitch(Object.keys(brs()), I.now(), G.pit.fb) || (I.hist.some(h => h.d != 5 && I.now() - h.t < 1.2) ? { id: 'fast', acc: .3, bad: 1 } : null); else if (ph == 'wind' && G.rel == null) release(); return; }
+  if (b == 'D' && G.focus >= 100 && (ph == 'wait' || net() && ph == 'wind')) { G.useF = 1; G.focus = 0; toast('집중', '느린 공 · 도착점 표시', 1.1, 'S'); Snd.good(); post.zoom = .6; hud(); }
   if (b == 'A' && (ph == 'fly' || ph == 'wind' && A.pc > rel() - .25) && !G.sw && !batter.bunt) swing();
   if (b == 'S' && !derby() && ['wind', 'fly'].includes(ph) && !G.sw) { const a = I.readBunt(); if (a) { Snd.play('cloth', .9); G.sw = { bunt: a, at: I.now(), done: true }; A.btMode = 'bunt'; net()?.say('b'); } else flash('번트는 → 유지 후 ← 와 함께 S'); }
 });
@@ -162,7 +164,7 @@ const brs = () => G.mode == 'trial' ? { ...curP().br, [G.trial]: { lv: 0 } } : c
 function chosen(c) {
   if (les('p') && c.id != known()[0]) { Snd.bad(); flash(`${D.lp(G.les.id).n} 커맨드를 따라 해 봐`); return; }
   if (G.mode == 'trial' && c.id != G.trial) { flash(`시험 중에는 ${D.PITCH[G.trial].n}만 던질 수 있어`); return; }
-  G.cmd = c; const s = P.spec(c.id, curP().fb), gr = D.GRADE(c.acc); if (!c.on) toast(s.n, c.bad ? '커맨드 실패 · 기본 직구' : `커맨드 ${gr}`, .9, gr); if (!c.on) { if (gr == 'S') D.count('cmd', 1, match()); (c.acc > .8 ? Snd.good : c.acc < .5 ? Snd.bad : Snd.tick)(); } if (net()) { c.on = 1; if (!ready2()) { G.pend = c; return; } net().say('w'); } G.cell = [0, 0]; G.d0 = I.dir == 5 ? 0 : I.dir; G.rp = P.courseOf(G.cell, 0, 0, 1); ret.visible = true; if (!net()) aiSteal(); setPh('wind'); A.pcMode = 'throw'; A.pc = WIND; hint();
+  G.cmd = c; const s = P.spec(c.id, curP().fb), gr = D.GRADE(c.acc); toast(s.n, c.bad ? '커맨드 실패 · 기본 직구' : `커맨드 ${gr}`, .9, gr); if (gr == 'S') D.count('cmd', 1, match()); (c.acc > .8 ? Snd.good : c.acc < .5 ? Snd.bad : Snd.tick)(); net()?.say('w'); G.cell = [0, 0]; G.d0 = I.dir == 5 ? 0 : I.dir; G.rp = P.courseOf(G.cell, 0, 0, 1); ret.visible = true; if (!net()) aiSteal(); setPh('wind'); A.pcMode = 'throw'; A.pc = WIND; hint();
 }
 const rel = () => pitcher.form.rel, relT = () => rel() - .085, HANG = .45, WIND = .1; // 제때를 넘기면 공을 쥔 손이 느려진다: 늦게 놓을 틈
 /** 완벽한 순간까지 남은 시간(초). 음수면 아직 이르고 양수면 늦었다 */
@@ -211,7 +213,7 @@ function launch() {
 }
 /** 대전에서 던진 쪽의 공. 타자의 스윙과 결과가 건너올 때까지 걸리는 만큼 아주 조금 천천히 날려서, 홈에 닿는 순간과 결과가 맞아떨어지게 한다 */
 function flyNet(dt) {
-  const q = net(), f = G.nf, pi = G.pitch, t = I.now(), a = q.has('a'), r = q.has('r'), s = q.has('s'); if (a && !f.a) { f.a = 1; f.t = t + num(a.t, .2, 3, .7) + .045; } const left = Math.max(f.t - t, r ? .016 : .12);
+  const q = net(), f = G.nf, pi = G.pitch, t = I.now(), a = q.has('a'), r = q.has('r'), s = q.has('s'); if (a && !f.a) { f.a = 1; f.t = t + (r ? .3 : num(a.t, .2, 3, .7) + .045); } const left = Math.max(f.t - t, r ? .016 : a ? .12 : pt > q.link.rtt + .3 ? 2 : .12); // 타자가 아직 앞 장면을 보고 있으면 공이 느려지고, 타석에 들어서는 순간 다시 이어진다
   f.u += (pi.dur - f.u) * Math.min(1, dt / left); const u = f.u / pi.dur;
   if (q.has('b') && A.btMode == 'idle') { A.btMode = 'bunt'; G.sw = { bunt: 1, done: true }; }
   if (s && !G.sw && (u >= num(s.f, 0, 1) || r)) { const type = Object.hasOwn(D.SWING, s.t) ? s.t : 'contact'; G.sw = { type, done: true }; batter.type = type; batter.aimPt.copy(pi.cross); batter.aimPt.y = cl(batter.aimPt.y, .3, 1.2); startSwing(cl((num(s.h, 0, 3, 1) - u) / Math.max(.05, 1 - u) * left, .05, .3)); Snd.whoosh(1); FX.dust(V(.5 * batter.side, 0, .35), .35); }
@@ -365,8 +367,8 @@ function call(k, why = '', r) {
 }
 // ---------- 도루, 견제, 폭투, 낫아웃, 몸에 맞는 공
 /** 뛸 수 있는 가장 앞선 주자의 자리. 없으면 -1 */
-const thief = () => match() ? [1, 0].find(i => G.bases[i] && !G.bases[i + 1]) ?? -1 : -1, canSteal = () => match() && !isP() && ph == 'wait' && !G.rdy ? thief() : -1, canPick = () => match() && isP() && ph == 'sign' && !!G.bases[0] && !G.bases[1] && (G.pks || 0) < 2 && !G.press;
-function order() { if (G.stl) { G.stl = null; Snd.ui('back'); return toast('도루 취소', '', .6); } const i = thief(), r = G.bases[i]; G.stl = { i }; Snd.ui('lock'); toast('기습 도루', `${r.sn} · 주력 ${r.spd}`, 1, 'B'); }
+const thief = () => match() ? [1, 0].find(i => G.bases[i] && !G.bases[i + 1]) ?? -1 : -1, canSteal = () => match() && !isP() && (ph == 'wait' && !G.rdy || net() && ph == 'wind' && !G.stl && A.pc < rel() - .55) ? thief() : -1, canPick = () => match() && isP() && ph == 'sign' && !!G.bases[0] && !G.bases[1] && (G.pks || 0) < 2 && !G.press;
+function order() { if (G.stl) { G.stl = null; Snd.ui('back'); return toast('도루 취소', '', .6); } const i = thief(), r = G.bases[i]; G.stl = { i }; Snd.ui('lock'); toast('기습 도루', `${r.sn} · 주력 ${r.spd}`, 1, 'B'); if (ph == 'wind') { takeOff(); net().say('g', { i }); } }
 /** 투수가 움직이기 시작하면 뛴다 */
 function takeOff() { const r = G.bases[G.stl.i]; Object.assign(G.stl, { on: 1, t: 0, r: { from: G.stl.i + 1, to: G.stl.i + 2, t0: .16, t1: .16 + Y.per(r.spd) - .1, s: r.spd } }); Snd.play('gasp', .4); }
 /** 상대 주자는 발이 빠를수록 자주 뛴다. 견제를 받으면 몸을 사린다 */
@@ -398,7 +400,7 @@ function violate(bat = !isP()) {
   const me = !bat; if (net() && isP()) net().say('x', { b: bat ? 1 : 0 }); G.pitch = null; G.press = null; ret.visible = false; N.ringAt = null; A.pcMode = 'idle'; setPh('res'); G.wait = 2; let m = '피치클락 위반', sub = me ? '시간 초과 · 볼 하나' : '준비 늦음 · 스트라이크 하나'; Snd.bad();
   if (me) G.b++; else G.s++; if (G.s >= 3) { m = '삼진'; sub = '피치클락 위반'; strikeout(); G.wait = 2; } else if (G.b >= 4) { m = '볼넷'; sub = '피치클락 위반'; walk(); endAB(); } toast(m, sub, 1.7, 'D'); hud();
 }
-function runClock(dt) { const nt = net(); if (!match() || N.inn || N.pen && !nt || !['sign', 'wait'].includes(ph) || nt && (!nt.has('i') || nt.lost)) return; G.clk -= dt; const n = Math.max(0, Math.ceil(G.clk)), lim = isP() ? 0 : 8, warn = n - lim <= 5 && !G.rdy; if (n !== G.clkN) { G.clkN = n; W.drawClock(n, warn); if (warn && n > lim) Snd.tick(n - lim <= 3 ? 1180 : 880); } if (nt) { if (isP() && !nt.has('y') && G.clk <= 7) violate(1); else if (isP() && G.clk <= 0) violate(0); return; } if (isP() ? G.clk <= 0 : G.clk <= lim && !G.rdy) violate(); }
+function runClock(dt) { const nt = net(); if (!match() || N.inn || N.pen && !nt || !['sign', 'wait'].includes(ph) || nt && (!nt.has('i') || nt.lost)) return; G.clk -= dt; const n = Math.max(0, Math.ceil(G.clk)), lim = isP() || nt ? 0 : 8, warn = n - lim <= 5 && !G.rdy; if (n !== G.clkN) { G.clkN = n; W.drawClock(n, warn); if (warn && n > lim) Snd.tick(n - lim <= 3 ? 1180 : 880); } if (nt) { if (isP() && G.clk <= 0) violate(0); return; } if (isP() ? G.clk <= 0 : G.clk <= lim && !G.rdy) violate(); }
 function trialStep() { const ok = G.cmd.acc >= .82 && (G.rel?.acc ?? 0) >= .66; G.tn = (G.tn || 0) + 1; if (ok) G.tk = (G.tk || 0) + 1; toast(ok ? '성공' : '실패', `커맨드 ${D.GRADE(G.cmd.acc)} · 릴리스 ${D.GRADE(G.rel?.acc ?? 0)} · ${G.tk || 0}/${G.tn}`, 1.2, ok ? 'S' : 'D'); G.b = G.s = 0; G.wait = 1.3; hud(); }
 /** 볼넷. 밀어내기로 점수가 나면 1 */
 function walk() { const b = G.bases, w = isP() ? aiB() : curB(); let f = 0; if (b[0]) { if (b[1]) { if (b[2]) { run(1); f = 1; } b[2] = b[1]; } b[1] = b[0]; } b[0] = w; if (!isP()) pts(w.id, 1); return f; }
@@ -431,7 +433,7 @@ function advanceGame() {
     G.abOver = false; G.shown = {}; G.pks = 0;  G.b = G.s = 0; G.prev = []; G.plog = []; G.lead = 0; if (Math.random() < .3 && !G.useOrg) Snd.play('organ', .32, 1, .5); if (G.keepB) G.keepB = 0; else if (isP()) G.ai++; else G.bi++;
     const last = G.inn >= G.len, up = G.score[G.half], dn = G.score[1 - G.half]; if (bot() && last && up > dn) return finish();
     if (G.o >= 3) { G.line[G.half][G.inn - 1] ??= 0; if (last && (bot() ? up != dn : dn > up)) return finish(); if (bot()) G.inn++; G.half ^= 1; G.o = 0; G.ep.wn = G.ep.ph = G.fq.ri = 0; const ex = G.inn > G.len; G.bases = [0, 0, 0]; if (ex) G.bases[1] = isP() ? G.foe.men[(G.ai + 8) % 9] : G.nine[(G.bi + 8) % 9]; // 연장은 무사 2루에서 시작해 반드시 승부가 난다
-      G.lead = 1; G.focus = Math.min(G.focus, 60); const nw = G.half && foeCall(1), st7 = long() && G.half && G.inn == 7; keep(); UI.go(() => { if (!G) return; dress(); next(true); introB(); innCard(ex ? '연장 · 무사 2루에서 시작' : st7 ? '스트레치 타임' : G.half ? '준비 동작부터' : '커맨드부터'); if (st7) { W.crowd.wave(); W.crowd.cheer(.8, 6); Snd.cheer(.5, 4); Snd.play('claps', .5, 1, 1.2); } if (nw) foeNew(); }); setPh('over'); return; }
+      G.lead = 1; G.focus = Math.min(G.focus, 60); const nw = G.half && foeCall(1), st7 = long() && G.half && G.inn == 7; keep(); UI.go(() => { if (!G) return; dress(); next(true); introB(); innCard(ex ? '연장 · 무사 2루에서 시작' : st7 ? '스트레치 타임' : G.half ? net() ? '방향 + A로 스윙' : '준비 동작부터' : '커맨드부터'); if (st7) { W.crowd.wave(); W.crowd.cheer(.8, 6); Snd.cheer(.5, 4); Snd.play('claps', .5, 1, 1.2); } if (nw) foeNew(); }); setPh('over'); return; }
     const nw = !isP() && foeCall(0); if (nw) setPitcher(pitcher, 'away', aiP(), RUBBER, MOUND); keep(); next(); introB(); if (nw) foeNew(); return;
   }
   next();
@@ -475,7 +477,7 @@ function bounce(p, v, dir) { const d = dirtAt(p.x, p.z) > 0, k = cl(v / 14, .25,
 let last = I.now(), fpsN = 0, fpsT = 0, rt = 0; const pv = V(), pv2 = V();
 function frame() {
   requestAnimationFrame(frame); const n = I.now(), dt = Math.min(.2, n - last); last = n; const live = view != 'menu' || ['home', 'result', 'load', 'play', 'dend'].includes(SC.X.cur);
-  if (net()) netTick(); if (G?.hold && stop <= 0) { G.hold = 0; view = 'field'; G.snap = 1; } if (!paused) { let d = dt; if (stop > 0) { stop -= dt; d = dt * .05; } else if (ph == 'field' && derby()) d = dt * G.rate; step(d); runClock(dt); dzClock(dt); FX.tick(d); W.marks.tick(n); W.lawn.t.value = n; W.net.opacity = lerp(W.net.opacity, .34, 1 - Math.exp(-dt * 5)); if (fw > 0 && (rt -= dt) < 0) { rt = derby() ? .09 + Math.random() * .12 : .22 + Math.random() * .3; fw--; const x = rand(-60, 60); FX.fire(x, rand(34, 62), rand(118, 160)); Snd.hit('firework', .7, -x / 90, .1, .18); } }
+  if (net()) netTick(); if (G?.hold && stop <= 0) { G.hold = 0; view = 'field'; G.snap = 1; } if (!paused) { let d = dt; if (stop > 0) { stop -= dt; d = dt * .05; } else if (ph == 'field' && derby()) d = dt * G.rate; else if (ph == 'field' && !G.settled && net()?.ahead()) d = dt * 2.5; step(d); runClock(dt); dzClock(dt); FX.tick(d); W.marks.tick(n); W.lawn.t.value = n; W.net.opacity = lerp(W.net.opacity, .34, 1 - Math.exp(-dt * 5)); if (fw > 0 && (rt -= dt) < 0) { rt = derby() ? .09 + Math.random() * .12 : .22 + Math.random() * .3; fw--; const x = rand(-60, 60); FX.fire(x, rand(34, 62), rand(118, 160)); Snd.hit('firework', .7, -x / 90, .1, .18); } }
   post.tick(dt); const cu = ph == 'intro' && pt > 3.2; glow.intensity = cu ? 2.6 : 0; if (cu) { const q = pt < 4.7 ? pitcher : batter; glow.position.copy(camP).add(V(.3, .35, 0)); q.enter(); const h = q.wp('Head'), d = camP.clone(); if (q.mir) d.x *= -1; d.sub(h); q.setWQ('Head', q.wq('Head').slerp(new T.Quaternion().setFromEuler(new T.Euler(-Math.atan2(d.y, Math.hypot(d.x, d.z)) + .04, Math.atan2(d.x, d.z), 0, 'YXZ')), .86)); q.exit(); }
   if (live) {
     W.crowd.tick(dt, performance.now() / 1000, view == 'pit' ? 1 : view == 'field' ? .45 : .75); const c = camFor(), k = view == 'field' ? 1 - Math.exp(-dt * (c[3] || 6.5)) : 1 - Math.exp(-dt * 9); if (view == 'field' && (ph == 'field' && pt < .04 || G?.snap)) { if (G) G.snap = 0; camP.copy(c[0]); camL.copy(c[1]); camF = c[2]; } if (!paused) { camP.lerp(c[0], k); camL.lerp(c[1], k); camF = lerp(camF, c[2], k); }
@@ -489,7 +491,7 @@ function frame() {
   fpsN++; fpsT += dt; if (fpsT > 4) { if (G) M.fps = Math.round(fpsN / fpsT); if (fpsN / fpsT < 28 && scale > .5 && live && !window.dbg) { scale *= .8; size(); } fpsN = fpsT = 0; }
 }
 /** 상대 투수의 팔 빠르기. 상대가 공을 놓는 순간에 내 화면의 손도 맞춘다 */
-const windNet = () => { const q = net(), d = rel() - A.pc; return q.has('p') ? cl(d / .05, 1.2, 5) : q.has('v') ? 1.2 : A.pc > relT() ? HANG : 1; };
+const windNet = () => { const q = net(), d = rel() - A.pc; if (q.has('p')) { G.wr ??= d < .3 ? 0 : 1.5; return G.wr || cl(d / .05, 1.2, 5); } /* 이미 던져 둔 공이면 와인드업부터 보여 준다 */ return q.has('v') ? 1.2 : A.pc > relT() ? HANG : 1; };
 function step(dt) {
   ribbon.on = 0; drop.visible = false;
   pt += dt; const t = performance.now() / 1000, me = isP(); if (G) mood(dt);
@@ -504,9 +506,10 @@ function step(dt) {
   // 투구 전 단계
   if (ph == 'wait' && derby()) { A.pcMode = 'throw'; A.pc = rel() - DZW; A.fm = pitcher.form; setPh('wind'); hint(); }
   if (ph == 'ready' && pt > READY) next(true);
+  if (net()?.ahead()) { if (ph == 'intro') return skipIntro(); if (ph == 'field' && G.settled) G.skip = 1; if (ph == 'res') G.wait = Math.min(G.wait || 1.2, .35); } // 상대가 벌써 다음 공을 시작했다
   if (ph == 'wait') {
-    const inp = I.prepNow(); if (!G.rdy && (!match() ? pt > .9 : inp && [1, 4, 7, 6].includes(inp.d) && inp.t > .15 && pt > .4)) { G.rdy = net() ? 1e9 : pt + (match() ? rand(.45, aiP().id == 'ryu' ? .9 : 1.9) : 0) + (G.useF ? .4 : 0); net()?.say('y'); if (match()) { N.hint = '준비 완료 · 투수를 봐'; Snd.tick(620); } }
-    if (net()?.has('w')) { if (G.stl) { takeOff(); net().say('g', { i: G.stl.i }); } A.pcMode = 'throw'; A.fm = pitcher.form; A.pc = WIND; setPh('wind'); hint(); }
+    const inp = I.prepNow(); if (!G.rdy && !net() && (!match() ? pt > .9 : inp && [1, 4, 7, 6].includes(inp.d) && inp.t > .15 && pt > .4)) { G.rdy = pt + (match() ? rand(.45, aiP().id == 'ryu' ? .9 : 1.9) : 0) + (G.useF ? .4 : 0); if (match()) { N.hint = '준비 완료 · 투수를 봐'; Snd.tick(620); } }
+    if (net()?.has('w') && pt > .3) { if (G.stl) { takeOff(); net().say('g', { i: G.stl.i }); } A.pcMode = 'throw'; A.fm = pitcher.form; A.pc = WIND; setPh('wind'); hint(); }
     else if (G.rdy && pt > G.rdy && A.pcMode != 'back') { if (G.stl) takeOff(); A.pcMode = 'throw'; A.pc = .3; setPh('wind'); hint(); }
   }
   { const on = me && ph == 'wind' && !!G.cell; if (on) { if (!G.rel) G.cell = aimDir(); G.rp.lerp(G.rel ? courseAt(G.cell, G.rel.e, G.rel.w) : courseAt(G.cell, 0), 1 - Math.exp(-dt * 22)); ret.position.copy(G.rp); }
@@ -543,7 +546,7 @@ function step(dt) {
     G.tr ??= []; G.tr.unshift(ball.position.clone()); G.tr.length = Math.min(G.tr.length, 44); const fly = h.k == null || pt < h.t || p.throws.some(x => pt > x.t0 && pt < x.t1); trail.forEach(o => { o.visible = false; }); const air = h.k == null || pt < h.t; if (!fly) G.tr.length = 0; ribbon.on = fly; ribbon.c = !air ? '#ffffff' : h.r.solid > .82 ? '#ffb02e' : '#ffffff'; { const e = h.path && !h.sp && (!h.foul || h.out || h.ch && !h.seat && !h.net) && air && h.r.la > 16 && (!h.foul || pt < h.t) ? h.hr ? null : h.path[Math.min(h.path.length - 1, Math.round((h.first ?? h.t) * 60))] : null; drop.visible = !!e; if (e) { const u = cl(pt / (h.first ?? h.t), 0, 1), s = 1.1 + 2.6 * (1 - u) + Math.sin(pt * 9) * .08; drop.position.set(e.x, .06, e.z); drop.scale.setScalar(s); drop.material.opacity = .28 + .5 * u; } }
     for (const x of h.bump || []) if (!x.d && pt > x.t) { x.d = 1; const s = h.path[Math.min(h.path.length - 1, Math.round(x.t * 60))], v = near(s); if (x.k == 'net') { Snd.hit('cloth', 1, panOf(s)); Snd.hit('ooh', .22, panOf(s)); W.net.opacity = .8; } else if (x.k == 'wall') Snd.hit('wall', .3 + .6 * v, panOf(s)); else if (!h.hr) { Snd.hit('bdirt', .25 + .4 * v, panOf(s)); Snd.play('gasp', .4, 1, .05); FX.pop(s, .6); } }
     if (h.k != null && !G.caught && pt > h.t) { G.caught = 1; Snd.mitt(h.sup ? .95 : .45); FX.pop(ball.position, .7); if (h.sup) { Snd.play('ooh', .55); Snd.play('applause', .8, 1.04, .2); Snd.cheer(.75, 3); W.crowd.cheer(.75, 4); } if (h.out && !h.thr && !h.sup) Snd.play('applause', .75, 1, .1); } for (const x of p.throws) { if (!x.w && pt > x.t0) { x.w = 1; Snd.hit('throw', .7, panOf(ball.position)); } if (!x.m && pt > x.t1) { x.m = 1; Snd.mitt(.7); FX.pop(ball.position, .8); } }
-    if (!G.settled && pt >= p.dec) settle(); if (G.settled && (pt >= p.end || G.skip)) { setPh('res'); G.wait = G.skip ? .05 : .35; } }
+    if (!G.settled && pt >= p.dec) settle(); if (G.settled && (pt >= p.end || G.skip || net() && pt > G.settled + (h.hr ? 2.4 : 1.2))) { setPh('res'); G.wait = G.skip ? .05 : .35; } }
   else if (ph == 'res' && !G.pitch) ball.position.copy(pitcher.palm('Right'));
   else if (ph == 'res' && !G.hit) { if (catcher.root.visible) ball.position.copy(catcher.palm('Left')).lerp(G.pitch.cross, 1 - cl(pt / .05, 0, 1)); else ball.position.set(0, -1, 0); trail.forEach(o => o.visible = false); }
   else if (ph != 'res' && ph != 'over' && A.pc < rel()) ball.position.copy(pitcher.palm('Right'));
@@ -557,7 +560,7 @@ function step(dt) {
   if (catcher.root.visible && view != 'field') { const pi = G?.pitch, tg = ret.visible ? ret.position : V(0, .62, 0), m = V(tg.x, cl(tg.y, .25, 1.2), -1.2); if (ph == 'fly' && pi) m.lerp(V(pi.cross.x, cl(pi.cross.y, .2, 1.3), -1.2), cl((G.nf ? G.nf.u / pi.dur : pt / pi.ta) * 1.6 - .5, 0, 1)); if (ph == 'res' && pi && !G.hit) m.set(pi.cross.x, cl(pi.cross.y, .2, 1.3), -1.28); catcher.crouch(m, Math.sin(t * 1.6) * .006); }
   if (view == 'bat' || view == 'intro') { for (const f of F) if (f.k && f.k != 8 && !f.still) { f.still = 1; f.a.standAt(f.x, f.z, Math.atan2(-f.x, -f.z), 0); } }
 }
-function hint() { if (derby()) { N.hint = G.dz.n < 4 && !G.dz.bonus ? '고리 높이에 맞는 스윙' : ''; return; } const m = { sign: '구종 커맨드 + A', wind: isP() ? '겹칠 때 A · 화살표로 코스' : '준비 방향을 누르고 대기', fly: '', wait: G?.focus >= 100 ? 'D 집중 · 준비 방향을 누르면 시작' : match() ? '준비 방향을 누르면 시작' : '준비 방향을 누르고 대기' }[ph]; if (m != null) N.hint = m; }
+function hint() { if (derby()) { N.hint = G.dz.n < 4 && !G.dz.bonus ? '고리 높이에 맞는 스윙' : ''; return; } const m = { sign: '구종 커맨드 + A', wind: isP() ? '겹칠 때 A · 화살표로 코스' : net() ? '방향 + A' : '준비 방향을 누르고 대기', fly: '', wait: G?.focus >= 100 ? 'D 집중 · 준비 방향을 누르면 시작' : match() ? '준비 방향을 누르면 시작' : '준비 방향을 누르고 대기' }[ph]; if (m != null) N.hint = m; }
 function hud() { if (derby()) return dzBoard(); if (G) W.drawBoard({ score: G.score, line: G.line, b: G.b, s: G.s, o: G.o, msg: isP() ? `투수 ${curP().n}` : `타자 ${curB().n}` }); }
 
 // ---------- 메뉴와 연결
