@@ -1,6 +1,6 @@
 // 공개용 설정과, 게임이 어디에서 열렸는지
 /** test: 시작 안내와 '의견 보내기'를 보여 준다. insta: 의견을 받을 인스타 아이디(비우면 복사만). home: 로그인 없이 되는 별도 주소 */
-export const SITE = { test: 1, insta: '', home: 'https://koondin2010.github.io/hantaseok/' };
+export const SITE = { test: 1, insta: '', home: 'https://igbet123.github.io/hantaseok/' };
 const ua = navigator.userAgent;
 export const ios = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1, droid = /Android/.test(ua);
 /** 앱 안에 딸린 브라우저면 그 앱 이름. 사파리·크롬과 저장 공간이 따로라 시작 전에 알려야 한다 */
