@@ -1,0 +1,114 @@
+// 공 물리: 투구 궤적, 타구, 수비 판정
+import * as T from 'three';
+import { FAST, PITCH, SWING } from './data.js';
+import { fenceAt, foulAt, railAt, standAt, NET } from './world.js';
+export const ZONE = { x: .216, lo: .48, hi: 1.05, r: .037, z: .3 };
+export const inZone = p => Math.abs(p.x) < ZONE.x + ZONE.r && p.y > ZONE.lo - ZONE.r && p.y < ZONE.hi + ZONE.r;
+const cl = T.MathUtils.clamp, lerp = T.MathUtils.lerp;
+/** 파워 1점(능력치 5쯤)이 더하는 타구 속도 km/h, 공기 저항. 타구가 빨라진 만큼 저항도 커서 비거리는 덜 늘어난다 */
+const PW = 3.7, DRAG = .0069, soft = v => v > 180 ? 180 + (v - 180) * .5 : v; export const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(6.2832 * Math.random());
+
+export const spec = (id, fb) => id == 'fast' ? { ...FAST[fb], kind: 'fast', tun: 1 } : PITCH[id];
+/** q: 투구 완성도 0~1, 목표 지점 → 등가속도 궤적 */
+export function throwPitch(id, fb, from, target, q, vel, brk = 1, hand = 1, flat = 0) {
+  const s = spec(id, fb), kmh = (s.v + vel) * (.94 + .06 * q), b = brk * (.45 + .55 * q) * 1.55, d = from.z - ZONE.z, dur = d / (kmh / 3.6 * .95);
+  const p = s.kind == 'fast' ? 2.1 : 2.35, D2 = dur * dur / 2, ax = s.run * hand * b * 1.15 * D2, ay = Math.min(8.8, s.lift * b) * D2, vz = -d / dur; // 휘는 힘은 뒤로 갈수록 세진다: 홈 앞에서 꺾인다
+  const ph = Math.random() * 6;
+  return { id, s, kmh: Math.round(kmh), q, dur, bk: b, flat, from: from.clone(), target: target.clone(), at(t, o = new T.Vector3()) {
+    const u = t / dur, e = Math.pow(Math.max(0, u), p) - u; o.set(lerp(from.x, target.x, u) + ax * e, lerp(from.y, target.y, u) + ay * e - 9.8 * D2 * (u * u - u), from.z + vz * t);
+    if (s.wob && !flat) { const k = Math.sin(Math.PI * cl(t / dur, 0, 1)); o.x += Math.sin(t * 13 + ph) * .075 * k; o.y += Math.sin(t * 17 + ph * 2) * .055 * k; } return o;
+  } };
+}
+/** 공이 갈 자리. c: 누르고 있던 화살표 [좌우, 위아래], e: 릴리스 오차(초, 음수면 빠름), d: 제때로 쳐 주는 폭, m: 크게 어긋난 끝
+ *  화살표가 없으면 정확할수록 한가운데. 있으면 제때는 그쪽 모서리, 빠르면 가운데로 몰리고, 늦으면 그쪽 바깥으로 나간다 */
+export const EDGE = { x: .205, y: .27 };
+export function courseOf(c, e, d, m) {
+  const o = cl((Math.abs(e) - d) / (m - d), 0, 1.5); if (!c[0] && !c[1]) return new T.Vector3(0, .765 + (e < 0 ? .36 : -.36) * o, ZONE.z);
+  const k = e < 0 ? Math.max(0, 1 - 1.5 * o) : 1 + o; return new T.Vector3(c[0] * EDGE.x * k, .765 + c[1] * EDGE.y * k, ZONE.z);
+}
+/** 볼배합 콤보: 직전 공과의 관계 → 타이밍 창 배율 */
+export function sequence(prev, id, fb, target) {
+  const out = { mul: 1, tags: [] }, p = prev[prev.length - 1]; if (!p) return out; const a = spec(id, fb), b = spec(p.id, fb);
+  if (p.id == id) { const n = prev.slice().reverse().findIndex(x => x.id != id), k = n < 0 ? prev.length : n; out.mul *= 1 + Math.min(.3, .1 * k); out.tags.push(k > 1 ? '눈에 익음!' : '같은 공'); return out; }
+  if (Math.abs(a.v - b.v) >= 13) { out.mul *= .82; out.tags.push('완급'); }
+  if (Math.abs(target.y - p.y) > .3) { out.mul *= .88; out.tags.push('높낮이'); }
+  if (Math.abs(target.x - p.x) > .28) { out.mul *= .92; out.tags.push('좌우'); }
+  if (a.tun && b.tun) { out.mul *= .86; out.tags.push('터널'); }
+  return out;
+}
+/** 뒤로 가는 파울. 방망이가 공의 밑동이나 윗동을 스치면 앞으로 못 가고 뒤로 튄다. 실제로도 가장 흔한 파울이다
+ *  절반쯤은 백네트로 곧장, 셋에 하나는 높이 떠서 포수가 쫓아가고, 나머지는 땅을 때린다 */
+function backFoul(r, side, ev) {
+  const u = Math.random(), sg = (r.dt < 0 ? 1 : -1) * side * (Math.random() < .82 ? 1 : -1), pop = u >= .5 && u < .84, dirt = u >= .84, ang = sg * (180 - Math.min(pop ? 88 : 62, Math.abs(gauss()) * (pop ? 42 : 27)));
+  return { ...r, kind: 'foul', back: 1, solid: .12 + Math.random() * .2, ang, la: pop ? 63 + Math.random() * 24 : dirt ? -34 + Math.random() * 26 : 9 + Math.random() * 36, ev: ev * (pop ? .62 + Math.random() * .26 : dirt ? .4 + Math.random() * .25 : .6 + Math.random() * .24) };
+}
+/** 스윙 판정. dt: 초(음수=빠름), at: 홈플레이트 통과점 */
+export function resolveSwing({ type, acc, dt, at, con, pow, lv, mul = 1, pq = .7, drop = 0, side = 1, bf = 1 }) {
+  const s = SWING[type], win = s.win * (1 + con * .035 + lv * .015) * mul * (.72 + .28 * acc) * (1.04 - .2 * pq);
+  const yr = s.yr * (1 + con * .02), vy = 1 - Math.abs(at.y - s.yi) / yr, vx = 1 - Math.max(0, Math.abs(at.x) - .2) / .26, r = { type, dt, win, early: dt < 0 }, top = s.ev + pow * PW + lv * .8;
+  if (Math.abs(dt) > win || vy <= -.12 || vx <= 0) { // 살짝 어긋난 헛스윙은 끝에 스쳐 뒤로 빠지기도 한다
+    if (vx > 0 && Math.abs(dt) < win * 1.14 && vy > -.34 && Math.random() < .5) return backFoul(r, side, top);
+    return { ...r, kind: 'miss', why: Math.abs(dt) > win ? (dt < 0 ? '빨랐다' : '늦었다') : vx <= 0 ? '너무 멀다' : at.y > s.yi ? '공 아래를 갈랐다' : '공 위를 갈랐다' }; }
+  const tq = 1 - Math.abs(dt) / win, m = cl(vy + (type == 'upper' ? drop * .25 : 0), 0, 1), solid = cl(tq * .5 + m * .28 + acc * .16 + vx * .06 + gauss() * .07 - (1 - vx) * .2, 0, 1);
+  if (Math.random() < bf * .62 * cl((.84 - solid) / .84, 0, 1)) return backFoul(r, side, top);
+  let ang = -dt / win * 46 + gauss() * 7; ang += at.x * side * 26; const edge = tq < .16 && Math.random() < .75;
+  if (edge) ang = (dt < 0 ? 1 : -1) * (50 + Math.random() * 48); ang *= side;
+  const la = s.la + (at.y - s.yi) * -14 + gauss() * (3 + (1 - solid) * 24) + (solid < .3 ? (Math.random() < .5 ? 32 : -18) : 0), ev = soft(top * (.48 + .55 * Math.pow(solid, 1.1)));
+  return { ...r, kind: Math.abs(ang) > 45 ? 'foul' : 'hit', solid, ang, la: cl(la, -28, 72), ev };
+}
+export const POS = [['P', 0, 16.5], ['1B', -17, 24], ['2B', -9, 38], ['SS', 9.5, 38], ['3B', 17, 26], ['LF', 40, 76], ['CF', 0, 94], ['RF', -40, 76], ['C', 0, -1.2]];
+/** 야수가 닿는 거리(m). g 땅볼, a 뜬공은 서서 잡는 범위, gd·ad는 몸을 날려야, al은 뛰어올라야 닿는 범위 */
+export const REACH = { g: -1, a: .55, gd: 2.1, ad: 2.6, al: 1.9 };
+/** 수비 능력치 → 닿기 힘든 공에 몸을 날리거나 뛰어올라 잡아낼 확률 */
+export const superP = v => cl((v - 5) / 100, .1, .92);
+/** 타구를 끝까지 시뮬레이션하고 누가 어디서 잡는지 결정. ev 목록은 벽·그물·관중석에 닿은 순간 */
+export function flight(from, hit, skill = 0) {
+  const a = hit.ang * Math.PI / 180, l = hit.la * Math.PI / 180, v = hit.ev / 3.6, p = from.clone(), u = new T.Vector3(Math.sin(a) * Math.cos(l) * v, Math.sin(l) * v, Math.cos(a) * Math.cos(l) * v), path = [p.clone()], h = 1 / 60, bump = [];
+  let first = null, res = null, miss = null, wall = false, seat = null, touch = null, rest = false; const fast = (hit.spd ?? 50) - 50, foul = hit.kind == 'foul', lift = l > 0 ? 3.3 : 0, sk = k => skill.length ? skill[k] : skill, S = skill.p && !foul && !hit.bunt ? [] : null; // S: 평범하게는 못 잡지만 몸을 날리면 닿는 순간들
+  for (let i = 1; i < 780; i++) {
+    const t = i * h, sp = u.length(), roll = p.y < .05 && Math.abs(u.y) < .6;
+    if (rest) u.set(0, 0, 0); else if (roll) { u.y = 0; p.y = .037; const f = Math.max(0, 1 - h * .75); u.x *= f; u.z *= f; } else { const k = DRAG * sp; u.x -= k * u.x * h; u.z -= k * u.z * h; u.y -= (9.8 - (first == null ? lift * cl(sp / 40, 0, 1) : 0) + k * u.y) * h; }
+    p.addScaledVector(u, h);
+    if (p.y < .037 && u.y < 0) { p.y = .037; first ??= t; u.y *= -.44; u.x *= .74; u.z *= .74; if (u.y < .7) u.y = 0; }
+    const d = Math.hypot(p.x, p.z), deg = Math.atan2(p.x, p.z) * 180 / Math.PI, side = Math.abs(deg) > 45;
+    // 관중석에 떨어진 공은 한 번 튀고 멎는다
+    { const g = standAt(deg, d, p.y); if (g && p.y < g && p.y > g - 2.2) { p.y = g; if (seat == null) { seat = t; bump.push({ t, k: 'seat' }); } u.x *= .3; u.z *= .3; u.y = Math.abs(u.y) > 3 ? Math.abs(u.y) * .28 : 0; if (!u.y && Math.hypot(u.x, u.z) < 1.2) rest = true; } }
+    // 파울 지역의 벽, 더그아웃 난간, 백네트
+    if (side && seat == null) { const lim = railAt(deg), dug = lim < foulAt(deg) - 1, net = Math.abs(deg) > NET.a && d > foulAt(deg) && p.y < NET.h; if (net && p.y >= 1.3 || d > lim - .08 && p.y < (dug ? 2.4 : 1.3) && d < lim + 1.2) { const n = new T.Vector3(p.x / d, 0, p.z / d), k = u.dot(n); if (k > 0) { u.addScaledVector(n, -k * (net ? 1.1 : 1.45)); u.multiplyScalar(net ? .35 : .6); p.x -= n.x * .1; p.z -= n.z * .1; bump.push({ t, k: net ? 'net' : 'wall' }); } } }
+    if (!foul && !wall && d > fenceAt(deg) - .1 && !side) { if (p.y > 3.6) { if (first == null) { res ??= { out: false, bases: 4, t, hr: true }; } else { res ??= { out: false, bases: 2, t }; } } else if (!res) { wall = true; const n = new T.Vector3(-p.x / d, 0, -p.z / d), k = u.dot(n); if (k < 0) u.addScaledVector(n, -1.5 * k); u.multiplyScalar(.6); } }
+    path.push(p.clone());
+    if (res && t > res.t + (res.k == null && !res.foul ? 3 : .1)) break;
+    if (foul && !res) {
+      touch ??= first ?? bump[0]?.t ?? null; if (touch != null) { if (t > touch + 2.2) break; continue; }
+      for (const k of [8, 1, 4, 0, 2, 3, 5, 7]) { // 파울 뜬공: 벽 안쪽에 설 수 있는 야수만
+        const [, fx, fz] = POS[k], out = k >= 5 && k < 8, spd = (k == 8 ? 5.2 : out ? 6.5 : 5.7) + sk(k) * .12, lag = k == 8 ? .75 : out ? .42 : .62; if (t < 1.4 || p.y > 2.4 || d > railAt(deg) + .35 || Math.hypot(p.x - fx, p.z - fz) - .9 > (t - lag) * spd) continue;
+        res = { out: true, foul: true, how: '파울 플라이', t, k, at: p.clone() }; break; }
+      continue;
+    }
+    if (!res) for (let k = 0; k < 9; k++) {
+      const [n, fx, fz] = POS[k], out = k >= 5 && k < 8, spd = (n == 'C' ? 5 : out ? 6.5 : 5.7) + sk(k) * .12, reach = first == null ? S ? REACH.a : 1 : out ? 1.2 : S ? REACH.g : .95, lag = first == null ? (out ? .42 : .62) : .3, dd = Math.hypot(p.x - fx, p.z - fz);
+      if (n == 'C' && t < .7) continue;
+      if (S && n != 'C' && t > (k ? .34 : .6) && !S.some(x => x.k == k)) { const go = Math.max(0, t - lag) * spd, air = first == null; if (p.y < 1 && (air || !out && t < 2.4 && Math.hypot(p.x, p.z) < 47) && dd - go <= (air ? REACH.ad : REACH.gd) || air && p.y > 2.42 && p.y < 2.8 && dd - go <= REACH.al) S.push({ t, k, at: p.clone(), air, kind: p.y < 1 ? 'dive' : 'leap' }); }
+      if (p.y < (first == null ? 2.5 : 1.8) && dd - reach <= Math.max(0, t - lag) * spd) {
+        // 서서 닿는 높이보다 위인데 조금 더 내려올 때도 닿을 수 있으면 기다렸다 잡는다. 점프는 지금 아니면 놓치는 공에만
+        if (first == null && p.y > 1.95 && u.y < 0) { const w = (p.y - 1.9) / -u.y; if (Math.hypot(p.x + u.x * w - fx, p.z + u.z * w - fz) - reach <= Math.max(0, t + w - lag) * spd) continue; }
+        const at = p.clone(), dist = Math.hypot(p.x, p.z);
+        if (first == null) res = { out: true, how: hit.la > 48 ? '내야 뜬공'.slice(dist < 45 ? 0 : 3) : dist < 45 ? '직선타' : hit.la < 18 ? '직선타' : '뜬공', t, k, at };
+        else { const db = Math.hypot(p.x + 19.4, p.z - 19.4), self = k == 1 && db < 11, thr = self ? t + .3 + db / 6.2 : Math.max(t + .75 + db / 33, k == 1 ? 3.6 : 0), run = 4.15 + (hit.bunt ? -.2 : 0) - fast * .006; if (!out && thr < run) res = { out: true, how: hit.bunt ? '번트 아웃' : '땅볼', t, k, at, thr, self }; else res = { out: false, bases: !out ? 1 : t > 5.7 - fast * .012 ? 3 : t > 3.9 - fast * .012 || wall ? 2 : 1, t, k, at }; }
+        break;
+      }
+    }
+  }
+  if (S?.length && !res?.hr && !res?.out) for (const c of S) { // 빠져나갈 공을 몸을 날려 막는다. 수비가 좋을수록 자주 성공한다
+    if (res && c.t >= res.t - .02) break; if (!c.air && res?.k < 5) continue; if (Math.random() >= skill.p[c.k]) { miss ??= c; continue; }
+    const db = Math.hypot(c.at.x + 19.4, c.at.z - 19.4), dist = Math.hypot(c.at.x, c.at.z), thr = Math.max(c.t + 1.38 + db / 33, c.k == 1 ? 3.6 : 0); miss = null;
+    if (c.air) { first = null; res = { out: true, how: dist < 45 || hit.la < 18 ? '직선타' : '뜬공', t: c.t, k: c.k, at: c.at }; } else res = { out: thr < 4.15 - fast * .006, how: '땅볼', bases: 1, t: c.t, k: c.k, at: c.at, thr }; res.sup = c.kind; for (let i = bump.length; i--;) if (bump[i].t > c.t) bump.splice(i, 1); break;
+  }
+  if (foul && !res) { // 못 잡은 파울: 가까운 두 명이 쫓아갈 수 있는 데까지 간다
+    touch ??= path.length * h - 2.2; const g = path[Math.min(path.length - 1, Math.round(touch * 60))]; res = { foul: true, t: touch, touch, seat: seat != null, net: bump[0]?.k == 'net' };
+    if (touch > 1.7) res.ch = [8, 1, 4, 0, 2, 3, 5, 7].map(k => [k, Math.hypot(g.x - POS[k][1], g.z - POS[k][2]) - (k == 8 ? 2 : 0)]).sort((a, c) => a[1] - c[1]).slice(0, 2).map(x => x[0]);
+  }
+  res ??= { out: false, bases: 3, t: path.length * h - .1, k: 6, at: p.clone() }; res.bump = bump; if (miss && !res.out && !res.hr && miss.t < res.t) res.miss = miss; res.path = path; res.first = first; res.dist = Math.round(Math.hypot(path[Math.min(path.length - 1, Math.round((first ?? res.t) * 60))].x, path[Math.min(path.length - 1, Math.round((first ?? res.t) * 60))].z));
+  if (res.hr) res.dist = Math.max(res.dist, Math.round(landing(from, hit))); return res;
+}
+function landing(from, hit) { const l = hit.la * Math.PI / 180; let v = hit.ev / 3.6, x = 0, y = from.y, ux = Math.cos(l) * v, uy = Math.sin(l) * v; for (let i = 0; i < 900 && y > 0; i++) { const s = Math.hypot(ux, uy), k = DRAG * s; ux -= k * ux / 60; uy -= (9.8 - 3.3 * cl(s / 40, 0, 1) + k * uy) / 60; x += ux / 60; y += uy / 60; } return x; }

@@ -1,0 +1,8 @@
+:root{color-scheme:dark}*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#071412;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage{position:fixed;transform-origin:0 0;overflow:hidden;background:#0b1a18}#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#ui{touch-action:none;outline:none}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#io{position:fixed;inset:auto 0 0;margin:auto;top:50%;left:50%;transform:translate(-50%,-50%);width:min(560px,92vw);height:max-content;padding:20px;background:#102925;border:2px solid #f1c531;color:#f4efe4;font:600 18px Plex,"IBM Plex Sans KR",sans-serif}
+#io textarea{width:100%;margin:10px 0;background:#071412;color:inherit;border:1px solid #2f5a4e;font:14px ui-monospace,monospace;user-select:text;-webkit-user-select:text}#io p{display:flex;gap:10px;justify-content:flex-end;margin:0}
+#io button{min-width:110px;min-height:44px;border:0;background:#b3202c;color:#fff;font:inherit}#io #ioNo{background:#25574a}#io :focus-visible{outline:3px solid #f1c531}
+#shareAt{position:fixed;top:60px;right:24px;width:1px;height:1px;pointer-events:none}
