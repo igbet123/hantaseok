@@ -10,7 +10,7 @@ const cl = (v, a, b) => Math.min(b, Math.max(a, v)); export const ease = t => 1 
 export function layout() {
   const w = innerWidth, h = innerHeight; U.rot = h > w && U.coarse ? 1 : 0; let a = U.rot ? h : w, b = U.rot ? w : h, L = 0, Tp = 0; const r = a / b;
   if (r < 1.5) { const nb = Math.round(a / 1.6); Tp = (b - nb) / 2; b = nb; } else if (r > 2.3) { const na = Math.round(b * 2.3); L = (a - na) / 2; a = na; }
-  U.cw = a; U.ch = b; U.L = L; U.T = Tp; U.W = Math.round(H * a / b); U.k = b / H; const s = stage.style; s.width = a + 'px'; s.height = b + 'px';
+  document.documentElement.classList.toggle('rot', !!U.rot); U.cw = a; U.ch = b; U.L = L; U.T = Tp; U.W = Math.round(H * a / b); U.k = b / H; const s = stage.style; s.width = a + 'px'; s.height = b + 'px';
   if (U.rot) { s.left = w - Tp + 'px'; s.top = L + 'px'; s.transform = 'rotate(90deg)'; } else { s.left = L + 'px'; s.top = Tp + 'px'; s.transform = ''; }
   U.pr = Math.min(2, devicePixelRatio || 1); cvs.width = Math.round(a * U.pr); cvs.height = Math.round(b * U.pr); cards.clear(); emb.clear();
 }

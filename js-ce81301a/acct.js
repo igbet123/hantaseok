@@ -9,8 +9,8 @@ const err = c => Object.assign(new Error(c), { code: c }), late = (p, ms = 15000
 const tell = u => { A.uid = u?.uid || ''; const p = (u?.providerData || []).map(x => x.providerId); A.kind = !u ? '' : p.includes('google.com') ? 'google' : 'id'; A.both = p.length > 1; const m = u?.email || ''; A.id = m.endsWith(TAIL) ? m.slice(0, -TAIL.length) : ''; };
 /** 로그인한 사람이 바뀔 때마다 f(uid)를 부른다. 로그인하지 않았으면 빈 값 */
 export async function start(f) {
-  onU = f; F = await import('../lib/fb.js'); const { emu, ...cfg } = ST.fire, app = F.initializeApp(cfg); F.setLogLevel('silent');
-  auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: emu ? undefined : F.browserPopupRedirectResolver }); auth.languageCode = 'ko'; db = F.initializeFirestore(app, {});
+  onU = f; F = await import('../lib/fb.js'); const { emu, goog, ...cfg } = ST.fire, app = F.initializeApp(cfg); F.setLogLevel('silent');
+  auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence], popupRedirectResolver: emu || !goog ? undefined : F.browserPopupRedirectResolver }); auth.languageCode = 'ko'; db = F.initializeFirestore(app, {});
   if (emu) { F.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, '127.0.0.1', 8085); A.dev = { F, auth, db }; }
   A.ready = 1; F.onAuthStateChanged(auth, u => { if (mute) return; const was = A.uid; tell(u); if (!u || was != A.uid) onU(A.uid); });
 }
