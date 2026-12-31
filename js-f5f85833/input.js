@@ -45,6 +45,8 @@ export function readPitch(known, t = now(), fb = 'four') {
 }
 /** 타격 준비 상태(지금 유지 중인 방향) */
 export function prepNow() { const x = hist[hist.length - 1]; return x && !x.e && x.d != 5 ? { d: x.d, t: now() - x.t } : null; }
+/** 이번 공이 시작된 뒤로 준비 방향을 눌렀는가. 톡 치고 뗀 것도 친다 */
+export const tapped = l => hist.some(x => l.includes(x.d) && (x.e || now() - x.t > .15));
 /** 스윙 커맨드 판독 → {type, acc} */
 export function readSwing(t = now()) {
   const h = hist.filter(x => x.d != 5 && t - (x.e ?? t) < .9); let best = { type: 'contact', acc: .25, bare: true };

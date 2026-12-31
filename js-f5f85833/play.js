@@ -16,7 +16,7 @@ export const toFirst = (s, bunt) => { s = cl((s ?? 50) - 60, -35, 35); return 4.
 const slideLen = k => k == 'head' ? 3.9 : k ? 3.3 : 0;
 
 /** 한 바퀴(두 걸음)에 가는 거리(m). 발이 미끄러지지 않도록 달리는 자세는 시간이 아니라 간 거리로 돌린다 */
-const STRIDE = v => 1.65 + .14 * cl(v, 1, 8);
+const STRIDE = v => { v = cl(v, 1, 8.5); return 1.55 + .2 * v + .1 * Math.max(0, v - 5); }; // 디딘 발이 땅에서 미끄러지지 않는 보폭(두 걸음, m)
 /** 뻗은 정도 u(0 섬 ~ 1 크게 벌림 ~ 1.35 다리 찢기)에 따른 몸의 치수: 뒷발→골반, 골반→앞발, 옆 간격, 골반 높이, 숙임, 뒷발에서 글러브까지 */
 const SPAN = u => { const a = cl(u, 0, 1), b = Math.max(0, u - 1); return { u, hb: lerp(.12, .64, a) + b * .3, ld: lerp(.14, .66, a) + b * .3, lat: lerp(.15, .05, a), h: lerp(.83, .55, a) - b * .52, lean: lerp(.12, .62, a) + b * .3, r: lerp(.72, 1.52, a) + b * .5, y: lerp(1.22, .92, a) - b * .45 }; };
 /** 베이스에서 발 디딜 자리: 중심에서 공이 오는 쪽 d로. 마름모꼴로 놓인 베이스의 가장자리 안쪽을 밟는다 */
@@ -29,7 +29,7 @@ function facing(i, from) {
 /** 대본을 짜는 도구들 */
 function kit(P, F) {
   const by = k => F.find(f => f.k == k), endOf = f => f.mv.length ? f.mv[f.mv.length - 1] : { b: f.p0, t1: 0 };
-  F.forEach(f => { f.mv = []; f.cat = []; f.thr = []; f.bag = []; f.tag = f.dive = f.dv = f.lp = f.lg = null; f.p0 = f.p.clone(); });
+  F.forEach(f => { f.mv = []; f.cat = []; f.thr = []; f.bag = []; f.tb = null; f.tag = f.dive = f.dv = f.lp = f.lg = f.em = null; f.p0 = f.p.clone(); });
   const go = (k, to, t0, spd = 6.2) => { const f = by(k), e = endOf(f), a = e.b, s = Math.max(t0, e.t1), t1 = s + Math.max(.05, dist(a, to) / spd); f.mv.push({ a: a.clone(), b: V(to.x, 0, to.z), t0: s, t1 }); return t1; };
   const runner = (from, to, t0, t1, o = {}) => { const r = { from, to, t0, t1, ...o }; P.runs.push(r); return r; };
   // 베이스를 밟고 받을 준비. 마지막 발걸음이 정확히 베이스 가장자리에 놓이게 자리를 고친다
@@ -53,7 +53,31 @@ const carry = (a, d) => d <= a.far ? d / a.sp : d * .55 / a.sp + .5 + d * .45 / 
 const seqTxt = P => P.seq.map(k => WHO[k]).join(' → ');
 
 /** h: 타구 결과(phys.flight), st: {o, bases, go, rnd}, F: 야수 9명 → 플레이 대본 */
-export function plan(h, st, F) { const P = script(h, st, F), s = P.runs.filter(r => r.to != r.from && !r.out && !r.bat).map(r => r.t1); if (!h.hr && !h.foul && s.length) { P.end = Math.max(P.end, ...s.map(x => x + .45)); const c = P.runs.filter(r => r.to == 4 && !r.out && !r.bat).map(r => r.t1); if (c.length && P.score) P.dec = Math.min(P.end - .3, Math.max(P.dec, Math.max(...c) + .03)); } if (h.sup && h.first != null) P.sub = `${WHO[h.k]}가 몸을 날려 막았다`; return P; }
+/** 플레이가 끝난 뒤의 감정과 걸음. 판정과 시간에는 손대지 않는다: 이미 할 일이 끝난 야수에게만 붙인다 */
+function feel(P, st, F) {
+  const h = P.h; if (h.foul && !h.out || h.hr && st.o == null) return P; const D = P.dec, big = P.outs > 1 || h.sup || P.outs && (st.o || 0) + P.outs > 2, by = k => F.find(f => f.k == k); let L = null, lt = -1; for (const f of F) { f.em = null; for (const c of f.cat || []) if (c.t > lt && c.t < D + .08) { lt = c.t; L = f; } }
+  if (P.outs) {
+    for (const f of F) if (f == L) f.em = { k: big ? 'pump' : f.k > 4 ? 'glove' : 'one', t: D + .2 }; else if (!f.k) f.em = { k: h.sup ? 'point' : big ? 'pump' : 'glove', t: D + .38, p: L ? { x: L.p0.x, y: 1.6, z: L.p0.z } : null }; else if ((f.k == 2 || f.k == 3) && f.k != L?.k) f.em = { k: big ? 'pump' : 'one', t: D + .42 + f.k * .07 };
+  } else if (h.hr || P.score || h.bases > 1) by(0) && (by(0).em = { k: 'slump', t: D + (h.hr ? 1.2 : .25) });
+  const r = P.runs.find(r => r.bat); if (r && !r.out && !h.hr && r.to != r.from && (r.to > 1 || P.score || h.bases)) r.em = 'clap';
+  // 할 일이 끝난 야수는 마네킹처럼 서 있지 않고 제자리나 마운드 쪽으로 천천히 걷는다
+  for (const f of F) if (f.k != 8 && !f.dv && !f.lp) { const m = f.mv?.[f.mv.length - 1], e = Math.max(D + .4 + (f.k % 3) * .12, m ? m.t1 + .4 : 0, ...(f.cat || []).map(c => c.t + .5), ...(f.thr || []).map(x => x.t + .65)); if (e > P.end + .5 || !m && !f.cat?.length && f.k) continue; const a = (m ? m.b : f.p0).clone(), to = f.k > 4 ? V(f.p0.x, 0, f.p0.z).lerp(V(0, 0, 17), .15) : V(0, 0, 17).lerp(f.p0, .35), d = dist(a, to); if (d > .6) f.mv.push({ a, b: a.clone().lerp(to, Math.min(1, 1.5 / d)), t0: e, t1: e + 1.7, walk: 1 }); }
+  return P;
+}
+/** 걸음의 빠르기를 남은 시간에 맞춘다. 두어 걸음 거리를 전력으로 튀어 갔다가 얼어붙지 않고, 공이 오기 조금 전에 닿도록 여유 있게 간다. 대본이 끝난 뒤에 늘리는 것이라 판정과 송구 시각은 그대로다 */
+function pace(P, F) {
+  for (const f of F) { // 강습 타구에 몸을 옮기는 것도 사람 빠르기로: 잡는 순간까지 남은 시간을 다 쓴다
+    const m = f.mv[0], c = f.cat[0]; if (m && c && !m.gl && !f.dv && !f.lp && c.t < .9 && dist(m.a, m.b) / (m.t1 - m.t0) > 6.5) { m.t0 = Math.max(.06, m.t0 - .06); m.t1 = Math.max(m.t1, Math.min(c.t - .02, f.mv[1]?.t0 ?? 99, f.lg ? f.lg.t0 : 99, m.t0 + dist(m.a, m.b) / 5.5)); }
+    const n = f.lg && f.mv.find(q => q.t0 > f.lg.t); if (n) f.lg.t2 = Math.min(f.lg.t2, Math.max(f.lg.t + .08, n.t0)); // 다시 뛰기 시작하면 붙이고 있던 발을 뗀다
+  }
+  const h = P.h; for (const f of F) for (let i = 0; i < f.mv.length; i++) {
+    const m = f.mv[i], n = f.mv[i + 1], d = dist(m.a, m.b), D = m.t1 - m.t0; if (m.hot || m.gl || m.walk || d < .15 || n?.hot || n?.gl) continue; const c = f.cat.find(c => c.t > m.t1 - .02), th = f.thr.find(x => x.t > m.t1 - .02), T = c ? c.t - m.t0 : 0, set = c ? c.main ? h.first == null ? cl(T * .22, .15, .9) : (c.at.y < .7 ? .24 : .16) : .36 : 0;
+    let e = Math.min(c ? c.t - set : 99, th ? th.t - .45 : 99, n ? n.t0 : 99, f.tag ? f.tag.t - .3 : 99, ...f.bag.filter(b => b.t > m.t1 - .02 && b.t < 90).map(b => b.t - .36)); if (e <= m.t1 + .02) continue;
+    const v = lerp(2.1, 5.7, sm(d, .8, 9)), w = c?.main ? 0 : Math.min(.24, (e - m.t1) * .4) * (f.k * .37 % 1), t0 = m.t0 + w, t1 = Math.min(e, Math.max(m.t1, t0 + d / v)); for (const b of f.bag) if (Math.abs(b.t0 - (m.t1 - .16)) < .01) b.t0 = t1 - .16; m.t0 = t0; m.t1 = t1;
+  }
+  return P;
+}
+export function plan(h, st, F) { const P = feel(pace(script(h, st, F), F), st, F), s = P.runs.filter(r => r.to != r.from && !r.out && !r.bat).map(r => r.t1); if (!h.hr && !h.foul && s.length) { P.end = Math.max(P.end, ...s.map(x => x + .45)); const c = P.runs.filter(r => r.to == 4 && !r.out && !r.bat).map(r => r.t1); if (c.length && P.score) P.dec = Math.min(P.end - .3, Math.max(P.dec, Math.max(...c) + .03)); } if (h.sup && h.first != null) P.sub = `${WHO[h.k]}가 몸을 날려 막았다`; return P; }
 function script(h, st, F) {
   const P = blank(h), { by, go, runner, toss, endOf, foot } = kit(P, F), rnd = st.rnd || Math.random, g = () => (rnd() + rnd() + rnd() - 1.5) * 1.15;
   const bunt = h.r.bunt, b = st.bases, two = st.o == 2, bs = h.r.spd ?? 50, sp = i => b[i]?.spd ?? 50, hs = i => st.go?.i == i ? st.go.t : 0; // hs: 미리 뛴 주자가 벌어 둔 시간
@@ -81,10 +105,11 @@ function script(h, st, F) {
       const U = cl(.5 + (need - 3.4) * .3, .5, 1.1), q = SPAN(U), q0 = SPAN(.15), yaw = Math.atan2(u.x, u.z), m = f.a?.mir ? -1 : 1, L = V(Math.cos(yaw) * m, 0, -Math.sin(yaw) * m), B = V(land.x, 0, land.z).addScaledVector(u, -q.r).addScaledVector(L, -q.lat - .06); b.copy(B).addScaledVector(u, q0.hb).addScaledVector(L, q0.lat); if (dist(f.p0, b) > .5) { f.mv.push({ a: f.p0.clone(), b, t0, t1: Math.max(t0 + .05, h.t - .2) }); f.lg = { t: h.t, t0: h.t - .3, t2: h.t + .4, B, yaw, L, d: u, u: U }; } else f.mv.push({ a: f.p0.clone(), b: away.clone(), t0, t1: Math.max(t0 + .05, Math.min(h.t - low, t0 + d / v)) }); }
     else {
       const jump = h.sup == 'leap' || air && land.y > 2.02, hot = d > 2.5 && need > 5 || jump && d > 1.6 && need > 3.2; if (hot) b.set(land.x, 0, land.z).addScaledVector(u, jump ? -.3 : -.45); // 달려가 잡는 공은 몸 앞에서 글러브로
-      if (h.foul) inPark(b); const t1 = hot ? h.t : Math.max(t0 + .05, Math.min(h.t - low, t0 + d / v * 1.12)); f.mv.push({ a: f.p0.clone(), b, t0, t1, hot: hot ? 1 : 0 });
+      if (h.foul) inPark(b); const t1 = hot ? h.t : Math.max(t0 + .05, Math.min(h.t - low, t0 + d / v * 1.12)); if (!hot && !h.foul && land.y < .7 && h.first != null) b.addScaledVector(V(land.x, 0, land.z).normalize(), .2); /* 땅볼은 몸 앞에서 */ f.mv.push({ a: f.p0.clone(), b, t0, t1, hot: hot ? 1 : 0 });
       if (jump) f.lp = { t: h.t, hop: cl(land.y - 1.93, .14, .82), run: hot };
       if (hot && !h.foul) { const w = dist(f.p0, b) / Math.max(.1, t1 - t0), T_ = k < 5 ? .32 : .46; f.mv.push({ a: b, b: inPark(b.clone().addScaledVector(u, Math.min(1.6, w * T_ * .45))), t0: t1, t1: t1 + T_, gl: 1 }); } // 달리던 힘을 두어 걸음에 나눠 죽인다
     }
+    if (h.first != null && k >= 5 && k < 8 && !f.dv) { const m = f.mv[0], g = h.path[Math.min(h.path.length - 1, Math.round(h.first * 60))]; for (let i = 0; i < 12 && m && dist(along(f, h.first).p, g) < 2.8 && dist(m.a, m.b) / (m.t1 - m.t0 - .06) < 7.7; i++) m.t0 += .06; } // 못 잡은 공이 발밑에 떨어지지 않게: 한 걸음 늦게 스타트한 것으로
     // 뒤로 빠진 공에 몸을 날렸다가 놓친 내야수
     if (h.miss && k >= 5 && k < 8 && h.miss.k < 5 && !h.r.bunt) { const g = by(h.miss.k), t = h.miss.t; if (h.miss.kind == 'dive') { fly(g, h.miss.at, t, .55); const e = endOf(g).b; g.mv.push({ a: e, b: e.clone(), t0: t + .4, t1: t + .94 }); } else { const q = V(h.miss.at.x, 0, h.miss.at.z), m = Math.min(dist(g.p0, q), Math.max(0, t - .3) * 5); g.lp = { t, hop: .5, at: h.miss.at.clone(), miss: 1, run: 0 }; if (m > .3) g.mv.push({ a: g.p0.clone(), b: g.p0.clone().lerp(q, m / dist(g.p0, q)), t0: .28, t1: t - .04 }); else g.mv.push({ a: g.p0.clone(), b: g.p0.clone(), t0: t - .1, t1: t }); g.mv.push({ a: endOf(g).b, b: endOf(g).b.clone(), t0: t, t1: t + .42 }); } }
   }
@@ -176,7 +201,7 @@ function script(h, st, F) {
     } else P.end = h.t + 1.3; return P;
   }
   // 안타. 외야로 빠진 공은 어깨와 거리로 공이 각 베이스에 닿는 때를 재고 주자의 발과 견준다. 주자는 보통 어깨로 짐작하고 뛰고, 결과는 진짜 어깨로 갈린다
-  const OF = of && k != 8, A = ARM(f.fv), wl = h.wall ? .3 : 0, nat = h.t + A.rel + slow + wl, reachB = (X, q) => h.t + X.rel + slow + wl + carry(X, dist(away, q == 4 ? HM : BASE[q])) + .1, batT = n => n == 1 ? toFirst(bs, bunt) : [0, 0, .95, .85][n] + n * per(bs); let n = h.bases, stretch = 0;
+  const OF = of && k != 8, A = ARM(f.fv), wl = h.wall ? .3 : 0, nat = h.t + A.rel + slow + wl, E = OF && h.est, eT = E ? E.t : h.t, eP = E ? V(E.at.x, 0, E.at.z) : away, reachB = (X, q) => eT + X.rel + slow + wl + carry(X, dist(eP, q == 4 ? HM : BASE[q])) + .1, batT = n => n == 1 ? toFirst(bs, bunt) : [0, 0, .95, .85][n] + n * per(bs); let n = h.bases, stretch = 0;
   if (OF) { const w2 = reachB(AVG, 2) - batT(2), w3 = reachB(AVG, 3) - batT(3); n = w3 > lerp(-.1, .35, rnd()) ? 3 : w2 > lerp(-.06, .34, rnd()) ? 2 : 1; if (h.wall && n < 2 && w2 > -.5) n = 2; h.bases = n; stretch = n > 1; }
   const arr = batT(n); P.bases[n - 1] = 1; P.how = ['', '안타', '2루타', '3루타'][n];
   if (k < 5 || k == 8) {
@@ -267,11 +292,12 @@ export function runPos(r, t) {
     } else { p.addScaledVector(n, off(f)); if (last && f > .5 && t < r.t1) { const k = (off(f + .01) - off(f - .01)) / .02 / LEG * sm(f, .5, .74); yaw = Math.atan2(Math.sin(yaw) + n.x * k, Math.cos(yaw) + n.z * k); } }
   }
   if (legs && t >= r.t1 && !r.sl && (r.to == 1 || r.to == 4)) { const w = t - r.t1; if (r.round) { const w2 = cl(w, 0, 2.2), o = 4.6 * Math.sin(Math.PI * cl(w2 / 2, 0, 1)); yaw += -.9 * sm(w, 0, .4); p.addScaledVector(V(Math.sin(yaw), 0, Math.cos(yaw)), o); if (w > 1) yaw += Math.PI; moving = w < 1.9; } else { const z = w * 6 - w * w * 1.6, o = w < 1.8 && z > 0 ? Math.min(5, z) : 5; p.addScaledVector(V(Math.sin(yaw), 0, Math.cos(yaw)), o); moving = w < 1.7; } }
+  if (legs && t >= r.t1 && !r.sl && (r.to == 2 || r.to == 3)) { const w = (t - r.t1) / .62; if (w < 1) { p.addScaledVector(V(Math.sin(yaw), 0, Math.cos(yaw)), Math.min(q.v, 9) * .62 * w * (1 - w) ** 2); moving = w < .3; } } // 서서 들어온 주자는 달리던 힘에 한 발 더 나갔다가 베이스로 돌아온다
   return { p, yaw, moving, sl, sp: legs ? q.v : 6, gone: r.to == 4 && legs && t > r.t1 + 2 };
 }
 export function runnerPose(a, r, t, i = 0) {
   const s = runPos(r, t); a.root.visible = !s.gone; const w = s.moving || s.sl && t < s.sl.e + .5 ? s.yaw : yawTo(s.p, V(0, 0, r.to != r.from && t > r.t1 ? 18 : 10)); if (r.a_ != a || t < r.pt) { r.a_ = a; r.yaw = w; } const dt = cl(t - (r.pt ?? t), 0, .05), d = r.pp ? Math.min(dist(s.p, r.pp), 9.5 * dt) : 0; r.yaw = turn(r.yaw, w, dt * (r.back || r.round ? 16 : 9)); r.pt = t; r.at = s.p; r.pp = s.p.clone(); r.v = dt ? lerp(r.v ?? 0, d / dt, 1 - Math.exp(-dt * 14)) : r.v ?? 0; r.ph = (r.ph ?? i * .3) + d / STRIDE(r.v); r.run = s.moving && !s.sl ? r.ph : null;
-  if (s.sl && t < s.sl.e + .55) a.slideAt(s.p.x, s.p.z, r.yaw, s.sl.k, s.sl.t, t, 0, null, 0, touchAt(r, s.yaw, s.sl, t)); else if (s.sl?.k == 'head' && !s.moving && t < s.sl.e + .9) a.kneelAt(s.p.x, s.p.z, r.yaw, sm(t, s.sl.e + .62, s.sl.e + .9), t); else if (s.moving) a.runAt(s.p.x, s.p.z, r.yaw, r.ph, 0, t, null, 0, r.v); else a.standAt(s.p.x, s.p.z, r.yaw, r.to != r.from && t > r.t1 ? .9 : .35, null, 0, 0, 0, t); return s;
+  if (s.sl && t < s.sl.e + .55) a.slideAt(s.p.x, s.p.z, r.yaw, s.sl.k, s.sl.t, t, 0, null, 0, touchAt(r, s.yaw, s.sl, t)); else if (s.sl?.k == 'head' && !s.moving && t < s.sl.e + .9) a.kneelAt(s.p.x, s.p.z, r.yaw, sm(t, s.sl.e + .62, s.sl.e + .9), t); else if (s.moving) a.runAt(s.p.x, s.p.z, r.yaw, r.ph, 0, t, null, 0, r.v); else { a.em = r.em && t > r.t1 + .55 ? { k: r.em, u: t - r.t1 - .55 } : null; a.standAt(s.p.x, s.p.z, r.yaw, r.to != r.from && t > r.t1 ? .9 : .35, null, 0, 0, 0, t); } return s;
 }
 
 /** 공의 위치. 포구 전에는 물리 궤적, 이후에는 글러브 → 던지는 손 → 송구 */
@@ -298,40 +324,47 @@ function along(f, t) {
   else { const a = Math.min(.34, D * .36), z = m.hot ? 0 : Math.min(.36, D * .36), top = 1 / (D - a / 2 - z / 2); u = x < a ? top * x * x / a / 2 : x <= D - z || !z ? top * (x - a / 2) : 1 - top * (D - x) ** 2 / z / 2; v = top * d * (x < a ? x / a : x > D - z && z ? (D - x) / z : 1); }
   return { u: cl(u, 0, 1), p: m.a.clone().lerp(m.b, cl(u, 0, 1)), v: go ? v : 0, d, m, go, left: m.t1 - t };
 }
-/** 던지면서 나간 거리는 다음에 뛰어가는 동안 조금씩 되돌린다 */
+/** 야수가 시각 t에 있는 자리 */
+export const posAt = (f, t) => along(f, t).p;
+/** 던지면서 나간 거리는 다음에 뛰어가는 동안 조금씩 되돌린다. 움직이는 구간이 바뀌면 그때까지 지운 만큼을 굳힌다(안 그러면 다음 구간 첫 프레임에 지운 거리가 되살아나 순간이동한다) */
 const fade = (f, m, t) => { const a = Math.max(m?.t0 ?? 0, f.offT + .5); return m && m.t1 > a + .05 ? 1 - cl((t - a) / (m.t1 - a), 0, 1) : 1; };
+const drift = (f, m, t) => { if (f.fm !== m || f.fT !== f.offT) { if (f.fm !== undefined) f.off.multiplyScalar(f.fv / Math.max(.05, fade(f, m, t))); f.fm = m; f.fT = f.offT; } return f.fv = fade(f, m, t); };
+const shift = (f, v, T_) => { f.off = v; f.offT = T_; f.fm = undefined; };
 /** 투수는 공을 던진 그 자리, 그 방향에서 그대로 수비로 이어 간다 */
-export function handOver(f, P, t) { const a = f.a, k = a.mir ? -1 : 1, p = along(f, t).p; f.plan = P; f.pt = t; f.yaw = a.g.rotation.y * k; f.ph ??= 0; f.of2 = null; f.offT = t - .5; f.off = a.sv ? V(a.sv.hx * k - p.x, 0, a.sv.hz - p.z) : null; }
+export function handOver(f, P, t) { const a = f.a, k = a.mir ? -1 : 1, p = along(f, t).p; f.plan = P; f.pt = t; f.yaw = a.g.rotation.y * k; f.ph ??= 0; f.of2 = null; shift(f, a.sv ? V(a.sv.hx * k - p.x, 0, a.sv.hz - p.z) : null, t - .5); }
 /** 잡은 뒤의 글러브 자리: 잡은 곳에 붙잡혀 있지 않고 몸을 따라오면서 가슴 앞으로 */
 function hug(f, c, t, y) {
-  const k = f.a.mir ? -1 : 1, s = Math.sin(f.yaw), o = Math.cos(f.yaw); if (!c.rel) { const x = c.at.x - f.p.x, z = c.at.z - f.p.z; c.rel = V(x * o - z * s, c.at.y - y, x * s + z * o); }
-  const u = c.st ? sm(t, c.t + .18, c.t + .5) : sm(t, c.t + .05, c.t + .38), q = c.rel.clone().lerp(V(.14 * k, 1.16, .36), u); return V(f.p.x + q.x * o + q.z * s, y + q.y, f.p.z - q.x * s + q.z * o);
+  const k = f.a.mir ? -1 : 1, s = Math.sin(f.yaw), o = Math.cos(f.yaw); if (!c.rel) { const x = c.at.x - f.p.x, z = c.at.z - f.p.z; c.rel = V(x * o - z * s, Math.max(.11, c.at.y - y), x * s + z * o); }
+  const u = c.st ? sm(t, c.t + .07, c.t + .5) : sm(t, c.t + .05, c.t + .38), q = c.rel.clone().lerp(V(.14 * k, 1.16, .36), u); return V(f.p.x + q.x * o + q.z * s, y + q.y, f.p.z - q.x * s + q.z * o);
 }
 /** 야수 한 명의 시각 t 자세. 공을 쥔 동안에는 공을 바라보지 않는다: 공이 내 손에 있어서 몸을 따라 돌고, 그걸 또 쫓아 끝없이 돌게 된다 */
 export function fielderPose(f, t, ball, P) {
-  if (f.plan != P) f.off = f.of2 = null; const s = along(f, t), a = f.a, m = s.m; if (f.off) s.p.addScaledVector(f.off, fade(f, m, t)); f.p.copy(s.p); let y = groundY(f.p); // 던지면서 앞으로 나간 만큼은 거기서 이어 간다
+  if (f.plan != P) f.off = f.of2 = null; const s = along(f, t), a = f.a, m = s.m; const raw = s.p.clone(); if (f.off) s.p.addScaledVector(f.off, drift(f, m, t)); { const c = f.cat[0]; if (c?.main && P.h.first == null && !s.go && m && t < c.t) { const e = sm(t, m.t1, m.t1 + .4) * (1 - sm(t, c.t - .75, c.t - .3)); s.p.x += Math.sin(t * 2.1 + f.k) * .17 * e; s.p.z += Math.sin(t * 1.5 + f.k * 2) * .15 * e; } } f.p.copy(s.p); /* 뜬공 밑에서는 잔걸음으로 자리를 맞춘다 */ let y = groundY(f.p); // 던지면서 앞으로 나간 만큼은 거기서 이어 간다
   if (f.plan != P) { f.plan = P; f.pt = t; f.yaw ??= yawTo(f.p, V()); f.ph ??= f.k * .17; } const dt = cl(t - f.pt, 0, .05), rate = (w, r) => (f.yaw = ease(f.yaw, w, dt, r)); f.pt = t; f.run = null;
   const got = holding(f, t), next = got != null && f.thr.find(x => x.t > t), th = f.thr.find(x => t > x.t - Math.min(.5, Math.max(.3, x.t - (got ?? -9) - .16)) && t < x.t + .5);
-  const c = f.cat.find(x => t > x.t - .6 && t < x.t + .5), w = c ? sm(t, c.t - .42, c.t - .06) * (1 - sm(t, c.t + .16, c.t + .5)) : 0, mt = c && t > c.t && c.at ? hug(f, c, t, y) : c?.at || null; // 공이 올 자리로 글러브를 미리 뻗고, 잡으면 가슴으로 끌어안는다
+  const c = f.cat.find(x => t > x.t - (x.main ? .95 : .6) && t < x.t + .5), up_ = c?.main && P.h.first == null && c.at.y > 1.3 ? .74 : .46, w = c ? sm(t, c.t - up_, c.t - .06) * (1 - sm(t, c.t + .16, c.t + .5)) : 0, mt = c && t > c.t && c.at ? hug(f, c, t, y) : c?.at ? c.gm ??= c.at.clone().setY(Math.max(c.at.y, y + .11)) : null; // 공이 올 자리로 글러브를 미리 뻗고, 잡으면 가슴으로 끌어안는다
+  a.em = f.em && t > f.em.t ? { k: f.em.k, u: t - f.em.t, p: f.em.p } : null;
   a.lk = got == null ? (f.lk ??= V()).copy(ball) : next ? (f.lk ??= V()).set(next.at.x, 1.4, next.at.z) : null;
+  const bg = f.bag.find(q => t >= q.t0 && t < Math.min(q.t2, q.t + 1.6) && (!s.go || !m.walk && dist(s.p, m.b) < .42)) || (f.lg && t >= f.lg.t0 && t < f.lg.t2 ? f.lg : null);
+  const tg = f.tag && t > f.tag.t - .04 && t < f.tag.t + .75; if (f.bt != null && (t < f.bt || t - f.bt > .1 || th || tg || !bg)) { if (t >= f.bt && t - f.bt < .1 && !f.dv) { f.p.copy(f.bq); shift(f, f.bq.clone().sub(raw).setY(0), t - .5); y = groundY(f.p); } f.bt = null; } // 베이스에서 발을 떼면 뻗고 있던 그 자리에서 이어 간다
   if (f.dv) { // 몸을 날린다 → 배로 미끄러진다 → 무릎을 짚고 일어난다
     const q = f.dv, A = q.t - .3, ny = next ? next.t - .5 : 99, e = Math.min(q.t + .94, ny, s.go && m.t0 > q.t + .5 ? m.t0 : 99); if (t > A && t < q.t + .36) { const yw = yawTo(f.mv[0].a, f.mv[0].b), w = q.miss ? 0 : sm(t, q.t, q.t + .16), at = w ? q.at.clone().lerp(V(f.p.x + Math.sin(yw) * 1.2 + Math.cos(yw) * .22, y + .16, f.p.z + Math.cos(yw) * 1.2 - Math.sin(yw) * .22), w) : q.at; return a.slideAt(f.p.x, f.p.z, rate(yw), 'dive', t - A, t, y + (q.at.y < .5 ? .2 : .55) * Math.sin(Math.PI * cl((t - A) / .42, 0, 1)), at, t < q.t ? sm(t, A, q.t - .06) : q.miss ? 1 - sm(t, q.t + .05, q.t + .3) : 1); } // 잡은 뒤에는 글러브도 몸과 함께 땅으로 내려간다
     if (t > A && t < e) return a.kneelAt(f.p.x, f.p.z, next ? rate(yawTo(f.p, next.at)) : f.yaw, sm(t, q.t + .62, q.t + .92), t, y);
   }
-  if (th) { a.throwAt(f.p.x, f.p.z, rate(yawTo(f.p, th.at), 14), .65 + t - th.t, y, t, th.m); if (t > th.t) { f.of2 = V(a.sv.hx * (a.mir ? -1 : 1) - f.p.x, 0, a.sv.hz - f.p.z); f.offT = th.t; } return; }
-  if (f.of2) { f.off = f.off ? f.off.multiplyScalar(fade(f, m, t)).add(f.of2) : f.of2; f.p.add(f.of2); f.of2 = null; y = groundY(f.p); }
-  if (f.tag && t > f.tag.t - .04 && t < f.tag.t + .75) { const s = runPos(f.tag.r, Math.min(t, f.tag.r.t1 || t)), q = s.p.addScaledVector(V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), .55), w = sm(t, f.tag.t, f.tag.t + .12); q.lerp(f.p, cl(1 - 1.05 / Math.max(.1, dist(q, f.p)), 0, 1)); rate(yawTo(f.p, q)); f.h = lerp(f.h ?? 0, -.1, 1 - Math.exp(-dt * 16)); a.lk = q; return a.standAt(f.p.x, f.p.z, f.yaw, f.h, V(q.x, .3, q.z).lerp(mt || q, mt ? 1 - w : 0), 1 - .5 * sm(t, f.tag.t + .5, f.tag.t + .75), y, 0, t); } // 받자마자 낮게 쓸어 태그
+  if (th) { a.throwAt(f.p.x, f.p.z, rate(yawTo(f.p, th.at), 14), .65 + t - th.t, y, t, th.m, cl(.3 + dist(f.p, th.at) / 42, .4, 1.15)); if (t > th.t) { f.of2 = V(a.sv.hx * (a.mir ? -1 : 1) - f.p.x, 0, a.sv.hz - f.p.z); f.offT = th.t; } return; }
+  if (f.of2) { f.p.add(f.of2); shift(f, f.p.clone().sub(raw).setY(0), f.offT); f.of2 = null; y = groundY(f.p); }
+  if (tg) { const s = runPos(f.tag.r, Math.min(t, f.tag.r.t1 || t)), q = s.p.addScaledVector(V(Math.sin(s.yaw), 0, Math.cos(s.yaw)), .55), w = sm(t, f.tag.t, f.tag.t + .12); q.lerp(f.p, cl(1 - 1.05 / Math.max(.1, dist(q, f.p)), 0, 1)); rate(yawTo(f.p, q)); f.h = lerp(f.h ?? 0, -.1, 1 - Math.exp(-dt * 16)); a.lk = q; return a.standAt(f.p.x, f.p.z, f.yaw, f.h, V(q.x, .3, q.z).lerp(mt || q, mt ? 1 - w : 0), 1 - .5 * sm(t, f.tag.t + .5, f.tag.t + .75), y, 0, t); } // 받자마자 낮게 쓸어 태그
   // 베이스를 밟고 받기 / 발 하나를 붙이고 옆으로 뻗어 잡기. 뒷발은 그 자리에 붙어 있고 몸만 늘어난다
-  const bg = f.bag.find(q => t >= q.t0 && t < Math.min(q.t2, q.t + 1.6) && (!s.go || dist(s.p, m.b) < .42)) || (f.lg && t >= f.lg.t0 && t < f.lg.t2 ? f.lg : null);
   if (bg) {
-    const lg = bg == f.lg, hold = lg ? .1 : bg.u > .7 ? .34 : .2, base = lg ? .15 : .05, q = SPAN(lerp(base, bg.u, sm(t, bg.t - (lg ? .26 : .34), bg.t - .05) * (1 - sm(t, bg.t + hold, bg.t + hold + (lg ? .3 : .5))))); f.yaw = ease(f.yaw, bg.yaw, dt, 16, 14); const L = V(Math.cos(f.yaw), 0, -Math.sin(f.yaw)).multiplyScalar(a.mir ? -1 : 1), D = V(Math.sin(f.yaw), 0, Math.cos(f.yaw));
-    f.p.copy(bg.B).setY(0).addScaledVector(D, q.hb).addScaledVector(L, q.lat); f.h = .7; return a.stretchAt(lg ? V(bg.B.x, y, bg.B.z) : bg.B, f.yaw, q, t, y, mt, w);
+    const lg = bg == f.lg, hold = lg ? .08 : bg.u > .7 ? .24 : .13, base = lg ? .15 : .05, q = SPAN(lerp(base, bg.u, sm(t, bg.t - (lg ? .28 : .38), bg.t + .03) * (1 - sm(t, bg.t + hold, bg.t + hold + (lg ? .3 : .5))))); f.yaw = ease(f.yaw, bg.yaw, dt, 16, 14); const L = V(Math.cos(f.yaw), 0, -Math.sin(f.yaw)).multiplyScalar(a.mir ? -1 : 1), D = V(Math.sin(f.yaw), 0, Math.cos(f.yaw));
+    f.p.copy(bg.B).setY(0).addScaledVector(D, q.hb).addScaledVector(L, q.lat); (f.bq ??= V()).copy(f.p); f.bt = t; f.h = .7; return a.stretchAt(lg ? V(bg.B.x, y, bg.B.z) : bg.B, f.yaw, q, t, y, mt, w);
   }
   if (f.lp && t > f.lp.t - .27 && t < f.lp.t + .3) { const q = f.lp, u = (t - q.t) / .3, W = q.miss ? sm(t, q.t - .24, q.t - .04) * (1 - sm(t, q.t + .1, q.t + .28)) : w; if (s.d > 1) rate(yawTo(m.a, m.b)); else rate(yawTo(f.p, ball)); return a.leapAt(f.p.x, f.p.z, f.yaw, (t - q.t + .3) / .6, t, y + q.hop * Math.max(0, 1 - u * u), q.at || mt, W); }
-  if (s.go && (s.d > 1.6 || m.gl) && s.v > (m.gl ? 1.6 : .7)) { f.ph += s.v * dt / STRIDE(s.v); f.run = f.ph; if (!m.gl) rate(!m.hot && s.left < .2 && got == null ? yawTo(f.p, ball) : yawTo(m.a, m.b)); return a.runAt(f.p.x, f.p.z, f.yaw, f.ph, y, t, mt, w, s.v); }
+  const jog = s.go && !m.walk && (m.gl ? s.v > 1.6 : s.d > 1.3 && s.v > .7 && (s.v > 2.7 || s.d > 4.2 && s.left > .3 && t - m.t0 < 9)); a.cw = 0; if (jog) { f.ph += s.v * dt / STRIDE(s.v); if (c?.main && (got == null || m.gl) && P.h.first == null && t < c.t + .3) { // 등 뒤로 넘어오는 뜬공: 마지막 순간에 골반과 가슴을 옆으로 열어 공을 보면서 받는다
+      const w0 = yawTo(m.a, m.b), b = yawTo(f.p0, V(P.h.path[0].x, 0, P.h.path[0].z)), d = Math.atan2(Math.sin(b - w0), Math.cos(b - w0)); if (Math.abs(d) > 1.5) { f.tb ??= Math.sign((a.sv?.tw || 0) * (a.mir ? -1 : 1)) || Math.sign(d); a.cw = sm(t, c.t - .62, c.t - .2); f.run = f.ph; f.yaw = ease(f.yaw, w0 + f.tb * .4 * a.cw, dt, 9); return a.runAt(f.p.x, f.p.z, f.yaw, f.ph, y, t, mt, w, s.v); } } f.run = f.ph; if (!m.gl) rate(!m.hot && s.left < .2 && got == null ? yawTo(f.p, ball) : yawTo(m.a, m.b)); return a.runAt(f.p.x, f.p.z, f.yaw, f.ph, y, t, mt, w, s.v); }
   // 쥐고 있으면: 던질 곳이 있으면 그쪽, 없으면 잡은 자세로 잠깐 멈췄다가 마운드 쪽으로 천천히
-  const far = dist(f.p, ball) > 1.1; if (got == null) { if (far) rate(yawTo(f.p, ball), 7); } else if (next) rate(yawTo(f.p, next.at)); else if (t > got + .45) f.yaw = turn(f.yaw, yawTo(f.p, V(0, 0, 17)), dt * 3.2);
-  const base = f.cat.length && !f.cat[0].main ? .8 : 0, scoop = c?.main && P.h.at.y < .7, coil = f.lp && t > f.lp.t - .62 && t <= f.lp.t - .27, low = coil ? -.25 : scoop ? -.55 : c ? c.at?.y > 1.7 ? 1 : .75 : base;
+  const far = dist(f.p, ball) > 1.1, st = got == null && m && t < m.t0 + .25 && s.d > 3 && !m.walk ? sm(t, m.t0 - .3, m.t0 + .08) : 0; if (st > .02) rate(yawTo(m.a, m.b), 4 + 9 * st); /* 뛰기 직전에 골반부터 가는 쪽으로 돌려 놓는다 */ else if (got == null) { if (far) rate(yawTo(f.p, ball), 7); } else if (next) rate(yawTo(f.p, next.at)); else if (t > got + .45) f.yaw = turn(f.yaw, yawTo(f.p, V(0, 0, 17)), dt * 3.2);
+  const base = f.cat.length && !f.cat[0].main ? .8 : 0, scoop = c?.main && P.h.at.y < .7, sink = scoop ? sm(t, c.t - .92, c.t - .24) : 0, coil = f.lp && t > f.lp.t - .62 && t <= f.lp.t - .27, low = coil ? 0 : scoop ? lerp(.62, -.55, sink) : c ? c.at?.y > 1.7 ? 1 : .75 : base;
   f.h = lerp(f.h ?? 0, f.watch ? 1 : got != null && !(c && t < c.t + .16) ? 1 : f.mv.length && !s.go && t > m.t0 ? low || .5 : low, 1 - Math.exp(-dt * (scoop || coil ? 14 : 8)));
   a.standAt(f.p.x, f.p.z, f.yaw, f.h, mt, w, y, Math.sin(t * 2 + f.x) * .008, t);
 }

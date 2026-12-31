@@ -207,7 +207,7 @@ function makeCrowd(scene, S) {
   const n = S.length / 5, g = new T.InstancedBufferGeometry(), q = new T.PlaneGeometry(1.3, 1.9); q.translate(0, .95 - .3, 0); g.index = q.index; g.setAttribute('position', q.attributes.position); g.setAttribute('uv', q.attributes.uv);
   const pos = new Float32Array(n * 3), who = new Float32Array(n * 2); for (let i = 0; i < n; i++) { pos.set(S.slice(i * 5, i * 5 + 3), i * 3); who.set(S.slice(i * 5 + 3, i * 5 + 5), i * 2); }
   g.setAttribute('aP', new T.InstancedBufferAttribute(pos, 3)); g.setAttribute('aW', new T.InstancedBufferAttribute(who, 2)); g.instanceCount = n;
-  const L = f => { const t = new T.TextureLoader().load('assets-fa97936c/' + f); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = true; return t; };
+  const L = f => { const t = new T.TextureLoader().load('assets-361d020f/' + f); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = true; return t; };
   const u = { a: { value: L('crowd.webp') }, b: { value: L('crowd_blur.webp') }, uBlur: { value: .7 }, uT: { value: 0 }, uHype: { value: 0 }, uFall: { value: 0 }, uLit: { value: 0 }, uWv: { value: -9 }, fc: { value: scene.fog.color } };
   const m = new T.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor,
     vertexShader: `attribute vec3 aP;attribute vec2 aW;uniform float uT,uHype,uFall,uLit,uWv;varying vec2 vU,vQ;varying float vD,vS,vF,vL;

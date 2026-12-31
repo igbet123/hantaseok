@@ -10,7 +10,7 @@
 
 - 로그인과 저장: [Firebase JS SDK](https://github.com/firebase/firebase-js-sdk) (Apache License 2.0). 서버 규칙은 `firebase/firestore.rules`
 - 렌더링: [three.js](https://threejs.org) (MIT)
-- 동작: [카네기멜런대 모션캡처](http://mocap.cs.cmu.edu)
+- 동작: [카네기멜런대 모션캡처](http://mocap.cs.cmu.edu). The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 - 인체·얼굴·의상: MakeHuman (CC0). 선수 초상, 배경, 아이콘은 Blender로 렌더링
 - 스킬 아이콘: Phosphor Icons (MIT). 국기: flag-icons (MIT)
 - 구단 문양: [game-icons.net](https://game-icons.net) Lorc, Delapouite 외 ([CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), 색과 테두리를 바꿨다

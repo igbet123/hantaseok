@@ -40,9 +40,9 @@ export function run(dt) {
     if (!u0) { FX.clear(); Snd.play('wipe', .5, .7); } if (u0 < 1.7 && o.u >= 1.7) Snd.play('heart', 1);
     // 남은 비행시간 r: 처음엔 느릿하게, 맞기 직전에 거의 멈췄다가 확 붙는다
     const v = x < .86 ? lerp(.30, .055, 1 - (1 - x / .86) ** 1.7) : lerp(.055, 0, ((x - .86) / .14) ** 2), t = Math.max(0, pi.dur - v * pi.dur / .42); pi.at(t, ball.position); ball.rotation.x -= dt * 9; ball.rotation.z += dt * 2; ball.visible = true; o.v = v;
-    const bt = v < .125 ? SW.hit - v * 2.0 : lerp(SW.hold - .03, SW.hit - .25, sm(.2 - v, 0, .075)); batter.type = o.type; batter.swing(Math.min(SW.hit, bt), v > .13 ? 1 - sm(.25 - v, 0, .1) : 0, 50 + o.u, -9 + o.u); E.pitchPose(pitcher, Math.min(pitcher.form.end, o.pc - v / .42 * pi.ta)); FX.tick(dt * .3);
+    batter.lf = A.stride = 1; batter.pl = A.plant = 1 - sm(v, .125, .345); batter.lo = 1 - sm(v, 0, .36); batter.eye = ball.position.clone(); const bt = v < .125 ? SW.hit - v * 2.0 : lerp(SW.hold - .03, SW.hit - .25, sm(.2 - v, 0, .075)); batter.type = o.type; batter.swing(Math.min(SW.hit, bt), v > .13 ? 1 - sm(.25 - v, 0, .1) : 0, 50 + o.u, -9 + o.u); E.pitchPose(pitcher, Math.min(pitcher.form.end, o.pc - v / .42 * pi.ta)); FX.tick(dt * .3);
   } else {
-    if (!u0) { Snd.play('cd_rise', .5, .8); FX.spark(pi.cross, 1.3); } A.bt = SW.hit + x * .012; batter.swing(A.bt, 0, 50, -9 + o.u); ball.position.copy(pi.cross); ball.visible = true; FX.tick(dt * (.07 + .3 * Math.exp(-o.u * 14)));
+    if (!u0) { Snd.play('cd_rise', .5, .8); FX.spark(pi.cross, 1.3); } A.bt = SW.hit + x * .012; batter.lf = batter.pl = A.stride = A.plant = 1; batter.eye = pi.cross.clone(); batter.swing(A.bt, 0, 50, -9 + o.u); ball.position.copy(pi.cross); ball.visible = true; FX.tick(dt * (.07 + .3 * Math.exp(-o.u * 14)));
   }
   for (const f of E.F) f.a.root.visible = true; if (o.u < o.pre) return false; A.bt = SW.hit; E.pitchPose(pitcher, o.pc); return true;
 }

@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id), app = $('app'), who = $('who'), tab
 /** 방문을 세기 시작한 날. 이보다 앞으로는 넘어가지 않는다 */
 const START = '20261230', FROM = Date.parse('2026-12-30T07:40:00Z');
 /** 전후를 견줄 업데이트. 새로 올릴 때마다 맨 앞에 한 줄 더한다 */
-const UPS = [{ t: Date.parse('2026-12-30T11:47:00Z'), n: '수비 개편 · 홈런 연출 · 첫 5판 도움' }, { t: Date.parse('2026-12-30T08:52:00Z'), n: '첫 리그 쉽게 · 입문자 패스' }];
+const UPS = [{ t: Date.parse('2026-12-30T13:45:00Z'), n: '준비 안 해도 투구 · 오프닝 다시보기' }, { t: Date.parse('2026-12-30T11:47:00Z'), n: '수비 개편 · 홈런 연출 · 첫 5판 도움' }, { t: Date.parse('2026-12-30T08:52:00Z'), n: '첫 리그 쉽게 · 입문자 패스' }];
 
 const el = (t, p = {}, ...k) => { const e = document.createElement(t); for (const [a, v] of Object.entries(p)) if (v == null) continue; else if (a == 'on') e.addEventListener('click', v); else if (a in e && a != 'list') e[a] = v; else e.setAttribute(a, v); e.append(...k.flat(3).filter(x => x != null && x !== false)); return e; };
 const iso = t => new Date(t + KD).toISOString(), day = (t = Date.now()) => iso(t).slice(0, 10).replaceAll('-', ''), hm = t => iso(t).slice(5, 16).replace('-', '/').replace('T', ' ');

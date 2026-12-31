@@ -69,7 +69,7 @@ export function key(s, x, y, r, c = C.red) { g.beginPath(); g.arc(x, y, r, 0, 7)
 export function cmds(l, x, y, r) { let q = x + r; for (const s of l) { const t = String(s), h = t.includes('!'); if (/\d/.test(t)) arrow(+t[0], q, y, r, C.chalk, 'rgba(255,255,255,.14)', h); else { key(t[0], q, y, r, t[0] == 'A' ? C.red : t[0] == 'S' ? '#2c7f94' : '#8a6a1c'); if (h) { g.lineWidth = r * .16; g.strokeStyle = C.gold; g.beginPath(); g.arc(q, y, r * 1.02, 0, 7); g.stroke(); } } q += r * 2.2; } return q - r - x; }
 
 // ---- 그림
-export const IMG = {}; const load = n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n.replace(/\..*/, '')] = i; r(); }; i.onerror = r; i.src = 'assets-fa97936c/ui/' + (n.includes('.') ? n : n + '.webp'); });
+export const IMG = {}; const load = n => new Promise(r => { const i = new Image(); i.onload = () => { IMG[n.replace(/\..*/, '')] = i; r(); }; i.onerror = r; i.src = 'assets-361d020f/ui/' + (n.includes('.') ? n : n + '.webp'); });
 export const loadUI = l => Promise.all(l.map(load)), loadPic = n => load(`p${String(n).padStart(2, '0')}.webp`);
 const FLAG = 'us do mx jp it ca nl bs gb ve cu pr au co br jm de sn pa tw se no dk cz ng fr nz cw pl es za ie ni'.split(' ');
 /** 국기. 도감과 선수 카드 창에서만 쓴다. x는 왼쪽 끝, y는 가운데 */
